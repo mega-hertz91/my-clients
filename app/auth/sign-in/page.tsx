@@ -2,16 +2,19 @@ import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 import { HorizontalLineWithText } from "@/components/ui/horizontal-line"
-import { Form } from "@/components/form"
 
-import { PageTemplate } from "../_components/"
+import { PageTemplate, FormTemplate } from "../_components/"
 import { signIn } from '../_actions'
 import { scheme } from '../_config/sign-in-form.config'
+import { Suspense } from "react"
 
-export default function SignInPage() {
+export default async function SignInPage() {
+
   return (
     <PageTemplate title={scheme.title ?? ''}>
-      <Form schema={scheme} action={signIn} />
+      <Suspense fallback={<div>Loading...</div>}>
+        <FormTemplate schema={scheme} action={signIn} />
+      </Suspense>
       <HorizontalLineWithText text="или" />
       <ul className="flex justify-between gap-x-4 [&>li]:w-6/12">
         <li>

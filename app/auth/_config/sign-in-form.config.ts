@@ -8,7 +8,7 @@ export const scheme: FormSchema = {
       label: 'Имя пользователя или email',
       type: 'text',
       name: 'login',
-      placeholder: 'Имя пользователя или example@example.com',
+      placeholder: 'example@example.com',
     },
     {
       label: 'Пароль',

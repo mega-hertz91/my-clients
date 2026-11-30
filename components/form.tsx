@@ -13,23 +13,28 @@ import {
 import { Input } from "@/components/ui/input";
 import { useActionState } from "react";
 
-type FormProps = {
+export type FormProps = {
   schema: FormSchema;
   action: (prevState: FormState, formData: FormData) => Promise<FormState>;
+};
+
+const initialState: FormState = {
+  message: "",
+  timestamp: 0,
+  errors: {},
 };
 
 export const Form = ({ schema, action }: FormProps) => {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     action,
-    {
-      message: "",
-      timestamp: 0,
-      errors: {},
-    },
+    initialState,
   );
 
   return (
-    <form action={formAction}>
+    <form
+      action={formAction}
+      className="w-full"
+    >
       <FieldSet className="mb-8">
         <FieldGroup>
           {schema.fields.map((field) => (
