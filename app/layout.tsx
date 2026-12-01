@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
-import { cn } from "@/shared/lib/lib/utils";
+import { cn } from "@/shared/lib/utils";
+import { Toaster } from "@/shared/ui";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -26,7 +27,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable)}
     >
-      <body className="w-svw h-svh max-w-xl mx-auto">{children}</body>
+      <body className="w-svw h-svh max-w-xl mx-auto">
+        {children}
+        <Toaster position="top-center" />
+      </body>
     </html>
   );
 }

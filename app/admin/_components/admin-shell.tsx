@@ -1,17 +1,18 @@
 'use client'
 
-import { BarChart3, CalendarDays, Clock3, UserRound } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Clock3, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/shared/lib/utils'
 
 const links = [
   { href: '/admin/schedule', label: 'Расписание', icon: CalendarDays },
-  { href: '/admin/working-hours', label: 'График', icon: Clock3 },
+  { href: '/admin/requests', label: 'Заявки', icon: ClipboardList },
+  { href: '/admin/working-hours', label: 'График работы', icon: Clock3 },
   { href: '/admin/statistics', label: 'Статистика', icon: BarChart3 },
-  { href: '/admin/profile', label: 'Профиль', icon: UserRound },
+  { href: '/admin/profile', label: 'Настройки профиля', icon: UserRound },
 ]
 
 const refreshThreshold = 64
@@ -105,7 +106,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav aria-label="Разделы приложения" className="fixed bottom-0 left-1/2 z-10 w-full max-w-xl -translate-x-1/2 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
             return (
@@ -119,7 +120,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   <Icon className="size-5" aria-hidden="true" />
-                  <span>{label}</span>
+                  <span className="text-center leading-tight">{label}</span>
                 </Link>
               </li>
             )

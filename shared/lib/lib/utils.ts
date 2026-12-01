@@ -1,6 +1,6 @@
 export { cn } from "cn";
 import { z, flattenError } from "zod";
-import { FormState } from "@/lib/interfaces";
+import { FormState } from "@/shared/interfaces";
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
