@@ -1,20 +1,65 @@
-'use server'
+"use server";
 
-import { redirect } from 'next/navigation'
+import { ActionFormState } from "@/shared/types";
+import { parseFormData } from "@/shared/lib/utils";
+import { cookies } from "next/headers";
 
-import { FormState } from '@/shared/lib/lib/interfaces'
-import { parseFormData, sleep } from '@/shared/lib/lib/utils'
-
-import { validationSchema } from '../_types/sign-in-form.schema'
+import {type SignInFormData, validationSchema } from "../_types/sign-in-form.schema";
 
 export async function signIn(
-  _prevState: FormState,
+  _prevState: ActionFormState<SignInFormData>,
   formData: FormData,
-): Promise<FormState> {
-  await sleep(350)
+): Promise<ActionFormState<SignInFormData>> {
+  const timestamp = Date.now();
 
-  const { success, state } = parseFormData(validationSchema, formData)
-  if (!success) return state
+  const validationState = parseFormData(validationSchema, formData);
 
-  redirect('/')
+  const validationResponse = validationState
+  if (!validationResponse.success) return validationResponse;
+
+  const { data } = validationResponse;
+
+  try {
+    const response = await fetch("http://localhost:3000/api/auth/sign-in", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+      return {
+        success: false,
+        message: result.message ?? "Ошибка авторизации",
+        errors: result.errors ?? {},
+        timestamp,
+        values: data,
+      };
+    }
+
+    const cookieStore = await cookies()
+
+    cookieStore.set('authToken', 'your-auth-token', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+    });
+
+    return {
+      success: true,
+      message: result.message ?? "Авторизация прошла успешно",
+      timestamp,
+    };
+  } catch {
+    return {
+      success: false,
+      message: "Ошибка авторизации (не удалось подключиться к серверу)",
+      timestamp,
+      errors: { 'login': ['Не удалось подключиться к серверу'] },
+      values: data,
+    };
+  }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -15,12 +15,16 @@ import type { DayGroup as DayGroupType } from '../_types/schedule.types';
 
 interface ScheduleListWidgetProps {
   initialBookings: Booking[];
-  today?: string;
 }
 
-export function ScheduleListWidget({ initialBookings, today }: ScheduleListWidgetProps) {
+const emptySubscribe = () => () => {};
+const getClientToday = () => format(new Date(), 'yyyy-MM-dd');
+const getServerToday = () => null;
+
+export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps) {
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [isCreating, setIsCreating] = useState(false);
+  const today = useSyncExternalStore(emptySubscribe, getClientToday, getServerToday);
 
   // Группировка подтвержденных записей по дням
   const dayGroups = useMemo<DayGroupType[]>(() => {

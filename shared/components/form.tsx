@@ -46,12 +46,15 @@ export const Form = ({ schema, action }: FormProps) => {
                 placeholder={field.placeholder}
                 name={field.name}
                 aria-invalid={
-                  Object.hasOwn(state.errors, field.name) ? true : false
+                 state?.errors?.[field.name] ? "true" : "false"
+                }
+                aria-describedby={
+                  state?.errors?.[field.name] ? `${field.name}-error` : undefined
                 }
                 defaultValue={state?.values?.[field.name]}
               />
-              {Object.hasOwn(state.errors, field.name) && (
-                <FieldError>{state.errors[field.name].join(",")}</FieldError>
+              {state?.errors?.[field.name] && (
+                <FieldError id={`${field.name}-error`}>{state?.errors[field.name].join(",")}</FieldError>
               )}
             </Field>
           ))}

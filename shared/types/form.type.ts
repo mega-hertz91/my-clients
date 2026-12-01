@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ActionResult } from './common.type'
 
 // Поддерживаемые типы инпутов (можно расширять)
 export type FieldType =
@@ -43,9 +44,7 @@ export interface FormSchema {
  * @prop values    // Значения полей фомы, для возрата их заполнненого состояня на клиент
  * @prop errors    // Ошибки для отображения в форме
  */
-export type FormState = {
+export type ActionFormState<T> = ActionResult<T> & {
   timestamp: number;
-  message?: string;
   values?: Record<string, string>;
-  errors: Record<string, string[]>;
 };

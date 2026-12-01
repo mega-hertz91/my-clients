@@ -2,8 +2,8 @@
 
 import { redirect } from 'next/navigation'
 
-import { FormState } from '@/shared/lib/lib/interfaces'
-import { parseFormData, sleep } from '@/shared/lib/lib/utils'
+import { FormState } from '@/shared/interfaces'
+import { parseFormData, sleep } from '@/shared/lib/utils'
 
 import { validationSchema } from '../_types/recovery-form.schema'
 

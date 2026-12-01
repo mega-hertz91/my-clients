@@ -8,3 +8,4 @@ export type DemoBooking = Booking & { cancellationReason: string | null }
 
 export * from './common.type'
 export * from './entity'
+export * from './form.type'

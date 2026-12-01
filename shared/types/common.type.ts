@@ -17,8 +17,8 @@ export type MoneyAmount = number;
 
 /** Стандартный ответ всех Server Actions */
 export type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string; fieldErrors?: Record<string, string[]> };
+  | { success: true; data?: T, message?: string }
+  | { success: false; errors?: Record<string, string[]>, message?: string };
 
 // Переиспользуемые Zod-примитивы
 export const minutesSchema = z.number().int().min(0).max(1439);

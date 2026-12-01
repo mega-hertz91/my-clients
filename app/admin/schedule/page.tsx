@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getConfirmedBookings } from '@/shared/db/mock-data';
@@ -12,7 +11,6 @@ export const metadata: Metadata = {
 
 export default function SchedulePage() {
   const confirmedBookings = getConfirmedBookings();
-  const today = format(new Date(), 'yyyy-MM-dd');
 
   return (
     <main className="min-h-full px-4 py-6">
@@ -32,7 +30,7 @@ export default function SchedulePage() {
           </div>
         }
       >
-        <ScheduleListWidget initialBookings={confirmedBookings} today={today} />
+        <ScheduleListWidget initialBookings={confirmedBookings} />
       </Suspense>
     </main>
   );
