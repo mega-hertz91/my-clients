@@ -1,4 +1,4 @@
-import { FormSchema } from '@/lib/interfaces'
+import { FormSchema } from '@/shared/lib/lib/interfaces'
 
 export const scheme: FormSchema = {
   id: 'recovery',

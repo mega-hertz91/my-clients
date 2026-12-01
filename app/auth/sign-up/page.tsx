@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { PageTemplate, FormTemplate } from '../_components/'
 import { HorizontalLineWithText } from '@/components/ui/horizontal-line'
 import { signUp } from '../_actions'
-import { scheme } from '../_config/sign-up-form.config'
+import { scheme } from '../_types/sign-up-form.config'
 import { type Metadata } from 'next'
 
 export const metadata: Metadata = {

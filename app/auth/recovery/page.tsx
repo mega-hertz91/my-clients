@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { PageTemplate, FormTemplate } from "../_components"
 import { HorizontalLineWithText } from "@/components/ui/horizontal-line"
 import { recovery } from '../_actions'
-import { scheme } from '../_config/recovery-form.config'
+import { scheme } from '../_types/recovery-form.config'
 import { Suspense } from 'react'
 
 export default async function RecoveryPassword() {

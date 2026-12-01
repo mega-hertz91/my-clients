@@ -5,7 +5,7 @@ import { HorizontalLineWithText } from "@/components/ui/horizontal-line"
 
 import { PageTemplate, FormTemplate } from "../_components/"
 import { signIn } from '../_actions'
-import { scheme } from '../_config/sign-in-form.config'
+import { scheme } from '../_types/sign-in-form.config'
 import { Suspense } from "react"
 
 export default async function SignInPage() {

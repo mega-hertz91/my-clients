@@ -2,10 +2,10 @@
 
 import { redirect } from 'next/navigation'
 
-import { FormState } from '@/lib/interfaces'
-import { parseFormData, sleep } from '@/lib/utils'
+import { FormState } from '@/shared/lib/lib/interfaces'
+import { parseFormData, sleep } from '@/shared/lib/lib/utils'
 
-import { validationSchema } from '../_config/sign-in-form.schema'
+import { validationSchema } from '../_types/sign-in-form.schema'
 
 export async function signIn(
   _prevState: FormState,
