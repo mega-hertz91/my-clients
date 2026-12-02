@@ -1,6 +1,6 @@
 "use client";
 
-import { FormSchema, FormState } from "@/lib/interfaces";
+import { FormSchema, FormState } from "@/shared/lib/lib/interfaces";
 
 import { Button } from "@/components/ui/button";
 import {

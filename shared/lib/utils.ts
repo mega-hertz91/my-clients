@@ -1,6 +1,6 @@
 export { cn } from "cn";
 import { z, flattenError } from "zod";
-import { FormState } from "@/lib/interfaces";
+import { ActionFormState } from "../types";
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,9 +18,7 @@ export function parseFormData<T extends z.ZodRawShape>(
   schema: z.ZodObject<T>,
   formData: FormData,
   excludeFields: string[] = DEFAULT_EXCLUDE,
-):
-  | { success: true; state: FormState; data: z.infer<z.ZodObject<T>> }
-  | { success: false; state: FormState } {
+): ActionFormState<z.infer<z.ZodObject<T>>> {
   const rawData: Record<string, unknown> = {};
 
   for (const key of Object.keys(schema.shape)) {
@@ -32,7 +30,7 @@ export function parseFormData<T extends z.ZodRawShape>(
 
   const safeValues: Record<string, string> = {};
 
-  if (!success) {
+  if (!success && !data) {
     //TODO: оптимизировать до O(n)
     for (const [key, value] of Object.entries(rawData)) {
       if (!excludeFields.includes(key) && typeof value === "string") {
@@ -42,21 +40,16 @@ export function parseFormData<T extends z.ZodRawShape>(
 
     return {
       success: false,
-      state: {
-        message: "Ошибка валидации",
-        errors: flattenError(error)?.fieldErrors as Record<string, string[]>,
-        values: safeValues,
-        timestamp,
-      },
+      message: "Ошибка валидации",
+      errors: flattenError(error)?.fieldErrors as Record<string, string[]>,
+      values: safeValues,
+      timestamp,
     };
   } else {
     return {
       success: true,
-      state: {
-        message: "Валидация прошла успешно",
-        errors: {},
-        timestamp,
-      },
+      message: "Валидация прошла успешно",
+      timestamp,
       data,
     };
   }
