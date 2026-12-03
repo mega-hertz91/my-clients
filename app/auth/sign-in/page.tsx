@@ -1,7 +1,7 @@
 import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
-import { HorizontalLineWithText } from "@/components/ui/horizontal-line"
+import { Button } from "@/shared/components/ui/button"
+import { HorizontalLineWithText } from "@/shared/components/ui/horizontal-line"
 
 import { PageTemplate, FormTemplate } from "../_components/"
 import { signIn } from '../_actions'

@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { ActionResult } from '@/shared/types';
 import { SignInFormData } from '@/app/auth/_types/sign-in-form.schema';
 
-export async function POST(req: NextApiRequest, res: NextApiResponse<ActionResult>) {
+export async function GET(req: NextApiRequest, res: NextApiResponse<ActionResult>) {
   const { login, password } = req.body as SignInFormData;
 
   if (login === 'test@test.com' && password === 'password123') {

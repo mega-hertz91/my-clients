@@ -44,7 +44,8 @@ export interface FormSchema {
  * @prop values    // Значения полей фомы, для возрата их заполнненого состояня на клиент
  * @prop errors    // Ошибки для отображения в форме
  */
-export type ActionFormState<T> = ActionResult<T> & {
+export type ActionFormState<T = void> = ActionResult<T> & {
   timestamp: number;
   values?: Record<string, string>;
+  errors?: Record<string, string[]>;
 };

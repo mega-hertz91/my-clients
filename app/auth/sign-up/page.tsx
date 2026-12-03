@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/shared/components/ui/button'
 
 import { PageTemplate, FormTemplate } from '../_components/'
-import { HorizontalLineWithText } from '@/components/ui/horizontal-line'
+import { HorizontalLineWithText } from '@/shared/components/ui/horizontal-line'
 import { signUp } from '../_actions'
 import { scheme } from '../_types/sign-up-form.config'
 import { type Metadata } from 'next'

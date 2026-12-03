@@ -1,9 +1,9 @@
 import Link from 'next/link'
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/shared/components/ui/button"
 
 import { PageTemplate, FormTemplate } from "../_components"
-import { HorizontalLineWithText } from "@/components/ui/horizontal-line"
+import { HorizontalLineWithText } from "@/shared/components/ui/horizontal-line"
 import { recovery } from '../_actions'
 import { scheme } from '../_types/recovery-form.config'
 import { Suspense } from 'react'
