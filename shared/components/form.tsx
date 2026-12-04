@@ -16,6 +16,7 @@ import { useActionState } from "react";
 export type FormProps = {
   schema: FormSchema;
   action: (prevState: ActionFormState, formData: FormData) => Promise<ActionFormState>;
+  onResultAction?: (state: ActionFormState) => void;
 };
 
 const initialState: ActionFormState = {
@@ -24,11 +25,15 @@ const initialState: ActionFormState = {
   errors: {},
 };
 
-export const Form = ({ schema, action }: FormProps) => {
+export const Form = ({ schema, action, onResultAction }: FormProps) => {
   const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     action,
     initialState,
   );
+
+  if (state.success) {
+    onResultAction?.(state);
+  }
 
   return (
     <form

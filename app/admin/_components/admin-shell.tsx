@@ -105,7 +105,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      <nav aria-label="Разделы приложения" className="fixed bottom-0 left-1/2 z-10 w-full max-w-xl -translate-x-1/2 border-t bg-background pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Разделы приложения" className="fixed bottom-0 left-1/2 z-10 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] bg-white/60 backdrop-blur">
         <ul className="grid grid-cols-5">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)

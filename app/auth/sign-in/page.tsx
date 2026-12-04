@@ -1,10 +1,12 @@
+'use server'
+
 import Link from "next/link"
 
 import { Button } from "@/shared/components/ui/button"
 import { HorizontalLineWithText } from "@/shared/components/ui/horizontal-line"
 
-import { PageTemplate, FormTemplate } from "../_components/"
-import { signIn } from '../_actions'
+import { PageTemplate } from "../_components/"
+import { SignInWidget } from "./_widgets"
 import { scheme } from '../_types/sign-in-form.config'
 import { Suspense } from "react"
 
@@ -13,7 +15,7 @@ export default async function SignInPage() {
   return (
     <PageTemplate title={scheme.title ?? ''}>
       <Suspense fallback={<div>Loading...</div>}>
-        <FormTemplate schema={scheme} action={signIn} />
+        <SignInWidget />
       </Suspense>
       <HorizontalLineWithText text="или" />
       <ul className="flex justify-between gap-x-4 [&>li]:w-6/12">

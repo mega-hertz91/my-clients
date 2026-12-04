@@ -6,19 +6,16 @@ import { ScheduleListWidget } from './_widgets/schedule-list.widget';
 
 export const metadata: Metadata = {
   title: 'Расписание',
-  description: 'Расписание подтверждённых записей мастера',
+  description: 'Список подтверждённых записей с группировкой по дням',
 };
 
-export default function SchedulePage() {
+export default async function SchedulePage() {
   const confirmedBookings = getConfirmedBookings();
 
   return (
-    <main className="min-h-full px-4 py-6">
-      <header className="mb-6">
+    <main className="min-h-full">
+      <header className="mb-6 sticky top-0 bg-white/60 z-1000 p-4 backdrop-blur">
         <h1 className="text-2xl font-semibold text-foreground">Расписание</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Список подтверждённых записей с группировкой по дням
-        </p>
       </header>
 
       <Suspense
@@ -30,7 +27,9 @@ export default function SchedulePage() {
           </div>
         }
       >
-        <ScheduleListWidget initialBookings={confirmedBookings} />
+        <div className='px-4'>
+          <ScheduleListWidget initialBookings={confirmedBookings} />
+        </div>
       </Suspense>
     </main>
   );
