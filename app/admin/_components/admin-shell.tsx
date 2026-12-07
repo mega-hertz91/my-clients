@@ -105,7 +105,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      <nav aria-label="Разделы приложения" className="fixed bottom-0 left-1/2 z-10 w-full max-w-xl -translate-x-1/2 border-t pb-[env(safe-area-inset-bottom)] bg-white/60 backdrop-blur">
+      <nav aria-label="Разделы приложения" className="fixed bottom-4 rounded-2xl left-1/2 z-10 w-11/12 max-w-xl -translate-x-1/2  bg-white/60 backdrop-blur">
         <ul className="grid grid-cols-5">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
@@ -115,7 +115,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+                    'flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 rounded-xl focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
                     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
