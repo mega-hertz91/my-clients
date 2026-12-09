@@ -92,7 +92,6 @@ export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps)
         return;
       }
 
-      setBookings((prev) => [...prev, result.data]);
       toast.success(`Создана запись ${result.data.bookingCode}`);
     } catch {
       toast.error('Ошибка при создании записи');

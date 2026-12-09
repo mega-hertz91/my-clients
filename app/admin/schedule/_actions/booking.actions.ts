@@ -2,6 +2,7 @@
 
 import type { ActionResult } from '@/shared/types';
 import type { Booking } from '@/shared/types/entity/booking.type';
+import { updateTag } from 'next/cache';
 import { addMockBooking, updateMockBooking, mockMasterId, mockLocationId } from '@/shared/db/mock-data';
 import {
   createBookingActionSchema,
@@ -55,6 +56,8 @@ export async function createBookingAction(input: unknown): Promise<ActionResult<
   };
 
   addMockBooking(newBooking);
+
+  updateTag('booking-confirmed-data'); // Инвалидация кэша после создания новой записи
 
   return {
     success: true,

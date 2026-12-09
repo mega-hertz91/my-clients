@@ -10,9 +10,9 @@ import { cn } from '@/shared/lib/utils'
 const links = [
   { href: '/admin/schedule', label: 'Расписание', icon: CalendarDays },
   { href: '/admin/requests', label: 'Заявки', icon: ClipboardList },
-  { href: '/admin/working-hours', label: 'График работы', icon: Clock3 },
+  { href: '/admin/working-hours', label: 'График', icon: Clock3 },
   { href: '/admin/statistics', label: 'Статистика', icon: BarChart3 },
-  { href: '/admin/profile', label: 'Настройки профиля', icon: UserRound },
+  { href: '/admin/profile', label: 'Настройки', icon: UserRound },
 ]
 
 const refreshThreshold = 64
@@ -115,7 +115,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 rounded-xl focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+                    'flex min-h-16 flex-col items-center justify-center gap-1 py-2 px-1 text-[0.67rem] font-medium transition-colors focus-visible:outline-2 rounded-xl focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
                     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UUID, MinutesFromMidnight, minutesSchema } from '../common.type';
+import { UUID, minutesSchema } from '../common.type';
 
 export const USER_ROLES = ['admin', 'master'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -29,7 +29,8 @@ export type MasterSchedule = z.infer<typeof masterScheduleSchema>;
 export interface User {
   id: UUID;
   role: UserRole;
-  email: string;
+  email: string; // Unique email for login
+  username: string | null; // Unique username for login (for admin, it can be null)
   fullName: string;
   phone: string | null;
   avatarUrl: string | null;
@@ -44,8 +45,17 @@ export interface User {
   /** Буферное время между записями на уборку/отдых в минутах */
   bufferMinutes: number;
   isActive: boolean;
-  createdAt: Date;
 }
+
+export interface UserRecord extends User {
+  createdAt: Date;
+  updatedAt: Date;
+  passwordHash: string | null;
+}
+
+export type UserJWT = Pick<User, 'id' | 'email'> & {
+  name: string;
+};
 
 /** Схема создания/обновления профиля мастера */
 export const upsertMasterSchema = z.object({

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getConfirmedBookings } from '@/shared/db/mock-data';
 import { Skeleton } from '@/shared/ui';
-import { ScheduleListWidget } from './_widgets/schedule-list.widget';
 import { ContentWrapper, Header } from '../_components/';
+import { BookingConfirmedData } from './_data';
 
 const title = 'Расписание';
 
@@ -13,11 +12,12 @@ export const metadata: Metadata = {
 };
 
 export default async function SchedulePage() {
-  const confirmedBookings = getConfirmedBookings();
 
   return (
     <main className="min-h-full">
-      <Header title={title} />
+      <Suspense>
+        <Header title={title} />
+      </Suspense>
 
       <ContentWrapper>
         <Suspense
@@ -29,7 +29,7 @@ export default async function SchedulePage() {
             </div>
           }
         >
-          <ScheduleListWidget initialBookings={confirmedBookings} />
+          <BookingConfirmedData />
         </Suspense>
       </ContentWrapper>
     </main>

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getRequests } from '@/shared/db/mock-data';
 import { Skeleton } from '@/shared/ui';
-import { RequestsListWidget } from './_widgets/requests-list.widget';
 import { Header, ContentWrapper } from '../_components/';
+import { BookingdData } from './_data';
 
 const title = 'Заявки';
 const description = 'Входящие онлайн-заявки клиентов с фильтрацией и подтверждением';
@@ -13,12 +12,12 @@ export const metadata: Metadata = {
   description,
 };
 
-export default function RequestsPage() {
-  const requests = getRequests();
-
+export default async function RequestsPage() {
   return (
     <main className="min-h-full">
-      <Header title={title} description={description} />
+      <Suspense>
+        <Header title={title} description={description} />
+      </Suspense>
       <ContentWrapper>
         <Suspense
           fallback={
@@ -29,7 +28,7 @@ export default function RequestsPage() {
             </div>
           }
         >
-          <RequestsListWidget initialRequests={requests} />
+          <BookingdData />
         </Suspense>
       </ContentWrapper>
     </main>

@@ -1,4 +1,4 @@
-export { default } from "next-auth/middleware";
+export { default as proxy} from "next-auth/middleware";
 
 // Указываем, какие именно маршруты нужно защитить
 export const config = {
