@@ -1,8 +1,8 @@
-import type { UserJWT, UserAuthData} from '@/shared/types'
+import type { UserAuthData } from "@/shared/types";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare, hash } from "bcrypt";
-import { sql } from '@/shared/db';
+import { sql } from "@/shared/db";
 
 const SALT_ROUNDS = 10;
 
@@ -24,25 +24,28 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         // Проверяем, что логин и пароль были переданы
-        if (!credentials?.login || !credentials?.password) return null
+        if (!credentials?.login || !credentials?.password) return null;
 
         try {
           // Ищем пользователя в базе данных по логину
-          const rows = await sql<UserAuthData[]>`SELECT id, password_hash, role, username FROM users WHERE username = ${credentials?.login} OR email = ${credentials?.login}`;
+          const rows = await sql<
+            UserAuthData[]
+          >`SELECT id, password_hash, role, avatar_url, username, email FROM users WHERE username = ${credentials?.login} OR email = ${credentials?.login}`;
 
           // Если пользователь не найден, возвращаем null
-          if (!rows.length) return null
+          if (!rows.length) return null;
           const user = rows[0];
+
+          const { passwordHash, ...userFields } = user;
 
           const credentialHash = await hash(credentials.password, SALT_ROUNDS);
 
           // Сравниваем хэш пароля из базы данных с хэшем введенного пароля
-          if (!compare(credentialHash, user.passwordHash)) return null
+          if (!compare(credentialHash, passwordHash)) return null;
 
-          const { id, username, email } = user;
-          return { id, name: username, email } as UserJWT;
+          return userFields;
         } catch {
-          return null
+          return null;
         }
       },
     }),
@@ -52,19 +55,23 @@ export const authOptions: NextAuthOptions = {
       // При успешной авторизации добавляем данные пользователя в токен
       if (user) {
         token.id = user.id;
-        token.name = user.name;
         token.email = user.email;
+        token.role = user.role;
+        token.username = user.username;
+        token.avatarUrl = user.avatarUrl;
       }
       return token;
     },
     async session({ session, token }) {
-      // Добавляем данные из токена в сессию
-      if (token) {
-        session.user = {
-          name: token.name as string,
-          email: token.email as string,
-        };
-      }
+      // При каждом чтении сессии явно наполняем session.user из token
+      session.user = {
+        ...session.user,
+        id: token.id,
+        email: token.email,
+        role: token.role,
+        username: token.username,
+        avatarUrl: token.avatarUrl,
+      };
       return session;
     },
   },

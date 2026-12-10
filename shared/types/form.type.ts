@@ -18,7 +18,7 @@ export interface SelectOption {
 
 // Конфигурация одного поля
 export interface FormFieldConfig {
-  name: string;               // Ключ поля (пойдет в name инпута для FormData)
+  name?: string;               // Ключ поля (пойдет в name инпута для FormData) TODO: можно в дальнейшем отказаться, name будет браться из ключа объекта схемы
   label: string;              // Заголовок над полем
   type: FieldType;            // Тип компонента из Shadcn
   placeholder?: string;       // Плейсхолдер

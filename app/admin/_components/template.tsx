@@ -1,5 +1,6 @@
 "use client";
 
+import {  type JSX } from "react";
 import { signOut, useSession } from "next-auth/react";
 
 import { Button } from "@/shared/components/ui/button";
@@ -14,24 +15,23 @@ import { LogOut } from "lucide-react";
  */
 export const Header = ({
   title,
-  description,
+  children,
 }: {
   title: string;
-  description?: string;
+  children?: JSX.Element | JSX.Element[];
   }) => {
 
   const { data: session } = useSession();
 
   return (
-    <header className="mb-6 sticky top-0 bg-white/60 z-1000 p-4 backdrop-blur pr-6">
+    <header className="sticky top-0 bg-white/60 z-1000 p-4 backdrop-blur pr-6">
       <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
-      {description && (
-        <p className="text-sm text-muted-foreground">{description}</p>
-      )}
+      {children}
 
       {session?.user && (
         <Button
           variant="outline"
+          size="sm"
           className="absolute top-4 right-4 px-2 cursor-pointer"
           title="Выйти"
           aria-label="Выйти"
@@ -40,8 +40,8 @@ export const Header = ({
             signOut({ callbackUrl: "/auth/sign-in" });
           }}
         >
-          <LogOut strokeWidth="3" />
-          {session.user.name}
+          <LogOut strokeWidth="2" />
+          {/*<span>{session.user.name}</span>*/}
         </Button>
       )}
     </header>

@@ -8,22 +8,21 @@ import { Plus } from 'lucide-react';
 
 import type { Booking } from '@/shared/types/entity/booking.type';
 import { Button } from '@/shared/ui';
-import { cancelBookingAction, createBookingAction } from '../_actions/booking.actions';
+import { rejectBooking } from '../../_actions';
 import { DayGroup } from '../_components/day-group';
 import { EmptySchedule } from '../_components/empty-schedule';
 import type { DayGroup as DayGroupType } from '../_types/schedule.types';
 
-interface ScheduleListWidgetProps {
-  initialBookings: Booking[];
+interface ScheduleListProps {
+  items: Booking[];
 }
 
 const emptySubscribe = () => () => {};
 const getClientToday = () => format(new Date(), 'yyyy-MM-dd');
 const getServerToday = () => null;
 
-export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps) {
-  const [bookings, setBookings] = useState<Booking[]>(initialBookings);
-  const [isCreating, setIsCreating] = useState(false);
+export function ScheduleList({ items }: ScheduleListProps) {
+  const [bookings, setBookings] = useState<Booking[]>(items);
   const today = useSyncExternalStore(emptySubscribe, getClientToday, getServerToday);
 
   // Группировка подтвержденных записей по дням
@@ -55,9 +54,9 @@ export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps)
 
   async function handleCancel(id: string) {
     try {
-      const result = await cancelBookingAction({ id });
-      if (!result.success) {
-        toast.error(result.error);
+      const booking = await rejectBooking(id);
+      if (!booking) {
+        toast.error('Ошибка при отмене записи');
         return;
       }
 
@@ -72,34 +71,6 @@ export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps)
     toast.info(`Редактирование записи ${booking.bookingCode} (демо-режим)`);
   }
 
-  async function handleQuickCreate() {
-    setIsCreating(true);
-    try {
-      // Демонстрационный вызов заглушки Server Action с валидацией
-      const result = await createBookingAction({
-        clientName: 'Новый Клиент',
-        clientPhone: '+7 (999) 700-00-00',
-        clientComment: 'Запись создана через Server Action',
-        bookingDate: format(new Date(), 'yyyy-MM-dd'),
-        startMinutes: 840, // 14:00
-        serviceTitle: 'Мужская стрижка',
-        durationMinutes: 60,
-        price: 2500,
-      });
-
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-
-      toast.success(`Создана запись ${result.data.bookingCode}`);
-    } catch {
-      toast.error('Ошибка при создании записи');
-    } finally {
-      setIsCreating(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -111,8 +82,6 @@ export function ScheduleListWidget({ initialBookings }: ScheduleListWidgetProps)
         <Button
           variant="outline"
           size="sm"
-          onClick={handleQuickCreate}
-          disabled={isCreating}
           className="gap-1.5"
         >
           <Plus className="size-4" />

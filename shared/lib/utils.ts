@@ -1,6 +1,6 @@
 export { cn } from "cn";
 import { z, flattenError } from "zod";
-import { ActionFormState } from "../types";
+import { ActionFormState, FormFieldConfig } from "../types";
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,4 +53,23 @@ export function parseFormData<T extends z.ZodRawShape>(
       data,
     };
   }
+}
+
+/**
+ * ===========================================================================================
+ * Меод для извлечения полей из схемы валидации Zod для генерации форм
+ * ===========================================================================================
+ */
+export const getFormFields = (schema: z.ZodObject): FormFieldConfig[] => {
+  return Object.entries(schema.shape).map(([name, fieldSchema]) => {
+    const zodField = fieldSchema as z.ZodTypeAny;
+    // Извлекаем метаданные, которые мы передали в .meta()
+    const meta = (zodField.meta?.() || {}) as Partial<FormFieldConfig>;
+
+    return {
+      ...meta,
+      name,
+      required: !zodField.isOptional(),
+    };
+  });
 }

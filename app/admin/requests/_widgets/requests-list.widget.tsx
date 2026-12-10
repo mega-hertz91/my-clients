@@ -1,112 +1,79 @@
-'use client';
+import { cacheTag } from "next/cache";
+import { Session } from "next-auth";
 
-import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import type { Booking } from '@/shared/types/entity/booking.type';
-import { BookingCard } from '@/shared/components';
-import { approveRequestAction, rejectRequestAction } from '../_actions/request.actions';
-import { RequestStatusFilter } from '../_components/request-status-filter';
-import { EmptyRequests } from '../_components/empty-requests';
-import type { RequestFilter, RequestStats } from '../_types/request.types';
+import type { Booking } from "@/shared/types";
+import { sql } from "@/shared/db";
+import { requireUser } from "@/shared/lib/session";
+import { Alert, AlertTitle, AlertDescription } from "@/shared/ui/alert";
 
-interface RequestsListWidgetProps {
-  initialRequests: Booking[];
+import { RequestsList } from "../_components/";
+import { confirmBooking, rejectBooking } from "../../_actions/";
+
+/**
+ * ============================================================================================
+ * Виджет для отображения списка заявок с возможностью фильтрации по статусу
+ * ===========================================================================================
+ * @param param0
+ * @returns
+ */
+export const RequestsListWidget = async ({ searchParams }: {
+  searchParams: Promise<Record<string, string | null>>;
+}) => {
+  const user = await requireUser();
+  const query = await (searchParams);
+
+  console.log(query)
+
+  return <CachedRequestsListWidget searchParams={query} user={user} />;
 }
 
-export function RequestsListWidget({ initialRequests }: RequestsListWidgetProps) {
-  const [requests, setRequests] = useState<Booking[]>(initialRequests);
-  const [currentFilter, setCurrentFilter] = useState<RequestFilter>('all');
+/**
+ * ============================================================================================
+ * Кэшированный виджет для отображения списка заявок с возможностью фильтрации по статусу
+ * ===========================================================================================
+ * @param param0
+ * @returns
+ */
+export const CachedRequestsListWidget = async ({
+  searchParams,
+  user,
+}: {
+  searchParams: Record<string, string | null>;
+  user: Session["user"];
+}) => {
+  "use cache";
 
-  const stats = useMemo<RequestStats>(() => {
-    return {
-      all: requests.length,
-      pending: requests.filter((r) => r.status === 'pending').length,
-      confirmed: requests.filter((r) => r.status === 'confirmed').length,
-      cancelled: requests.filter((r) => r.status === 'cancelled').length,
-    };
-  }, [requests]);
+  cacheTag("requests-list");
 
-  const filteredRequests = useMemo(() => {
-    let result = requests;
-    if (currentFilter !== 'all') {
-      result = requests.filter((r) => r.status === currentFilter);
-    }
+  let rows: Booking[] = [];
 
-    return [...result].sort((a, b) => {
-      const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : new Date(a.createdAt).getTime();
-      const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : new Date(b.createdAt).getTime();
-      return bTime - aTime;
-    });
-  }, [requests, currentFilter]);
+  let status: Booking["status"] = "pending"; // Default status if not provided in searchParams
 
-  async function handleApprove(id: string) {
-    try {
-      const result = await approveRequestAction({ id });
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
+  if ("status" in searchParams && searchParams?.status)
+    status = searchParams.status as Booking["status"];
 
-      setRequests((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: 'confirmed' } : item))
-      );
-      toast.success(`Заявка ${result.data.bookingCode} подтверждена`);
-    } catch {
-      toast.error('Произошла ошибка при подтверждении заявки');
-    }
-  }
-
-  async function handleReject(id: string) {
-    try {
-      const result = await rejectRequestAction({ id });
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-
-      setRequests((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: 'cancelled' } : item))
-      );
-      toast.success(`Заявка ${result.data.bookingCode} отклонена`);
-    } catch {
-      toast.error('Произошла ошибка при отклонении заявки');
-    }
+  try {
+    rows = await sql<
+      Booking[]
+    >`SELECT * FROM bookings WHERE user_id_snapshot = ${user.id} AND status = ${status} ORDER BY created_at DESC LIMIT 30`;
+  } catch (error) {
+    console.error("Error fetching schedule data:", error);
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Ошибка при получении данных</AlertTitle>
+        <AlertDescription>
+          Произошла ошибка при получении данных о заявках. Пожалуйста,
+          попробуйте позже.
+        </AlertDescription>
+      </Alert>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <RequestStatusFilter
-        currentFilter={currentFilter}
-        stats={stats}
-        onFilterChange={setCurrentFilter}
-      />
-
-      {filteredRequests.length === 0 ? (
-        <EmptyRequests
-          filterLabel={
-            currentFilter === 'pending'
-              ? 'Ожидают'
-              : currentFilter === 'confirmed'
-                ? 'Подтверждены'
-                : currentFilter === 'cancelled'
-                  ? 'Отклонены'
-                  : undefined
-          }
-        />
-      ) : (
-        <div className="space-y-3">
-          {filteredRequests.map((booking) => (
-            <BookingCard
-              key={booking.id}
-              booking={booking}
-              showDate
-              showCreatedAt
-              onApprove={handleApprove}
-              onReject={handleReject}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+    <RequestsList
+      items={rows}
+      approveRequestAction={confirmBooking}
+      rejectRequestAction={rejectBooking}
+    />
   );
-}
+};

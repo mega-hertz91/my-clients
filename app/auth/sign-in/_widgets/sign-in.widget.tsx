@@ -1,7 +1,6 @@
 'use client'
 
-import type { ActionFormState } from "@/shared/types";
-import type { SignInFormData } from "../../_types/sign-in-form.schema";
+import type { ActionFormState, SignInInput } from "@/shared/types";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormTemplate } from "../../_components"
@@ -9,7 +8,7 @@ import { signInAction } from '../../_actions'
 import { scheme } from '../../_types/sign-in-form.config';
 import { StatusCodes, ReasonPhrases } from "http-status-codes";
 
-const signInHandler = async (data: SignInFormData): Promise<ActionFormState> => {
+const signInHandler = async (data: SignInInput): Promise<ActionFormState> => {
   const timestamp = Date.now();
   try {
     const response = await signIn("credentials", {
@@ -55,7 +54,7 @@ export const SignInWidget = () => {
   const router = useRouter();
 
   const actionCallback = async (_prev: ActionFormState, formData: FormData) => {
-    const { data, ...state } = await signInAction(_prev, formData) as { data?: SignInFormData } & ActionFormState;
+    const { data, ...state } = await signInAction(_prev, formData) as { data?: SignInInput } & ActionFormState;
 
     if (state.success && data) {
       const authResponse = await signInHandler(data);

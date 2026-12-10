@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { ActionFormState } from '@/shared/types'
 import { parseFormData, sleep } from '@/shared/lib/utils'
 
-import { validationSchema } from '../_types/sign-up-form.schema'
+import { signUpSchema as validationSchema } from '@/shared/types/entity'
 
 export async function signUp(
   _prevState: ActionFormState,

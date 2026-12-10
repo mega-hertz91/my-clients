@@ -1,27 +1,9 @@
-import { FormSchema } from '@/shared/lib/lib/interfaces'
+import { FormSchema, signUpSchema } from '@/shared/types'
+import { getFormFields } from '@/shared/lib/utils'
 
 export const scheme: FormSchema = {
   id: 'sign-up',
   title: 'Создать аккаунт',
-  fields: [
-    {
-      label: 'Имя пользователя',
-      type: 'text',
-      name: 'username',
-      placeholder: 'Имя пользователя',
-    },
-    {
-      label: 'Пароль',
-      type: 'password',
-      name: 'password',
-      placeholder: '*******',
-    },
-    {
-      label: 'Повторить пароль',
-      type: 'password',
-      name: 'confirmPassword',
-      placeholder: '*******',
-    },
-  ],
+  fields: getFormFields(signUpSchema),
   submitLabel: 'Отправить заявку',
 }
