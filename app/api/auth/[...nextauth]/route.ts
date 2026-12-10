@@ -1,27 +1,14 @@
-import type { UserJWT, UserRecord } from '@/shared/types'
+import type { UserJWT, UserAuthData} from '@/shared/types'
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { compare, hash } from "bcrypt";
+import { sql } from '@/shared/db';
 
+const SALT_ROUNDS = 10;
 
-const mockUser: UserRecord = {
-  id: "2d9ee40c-22f6-4545-bcc3-6fc89616f4b0",
-  role: "admin",
-  username: "admin",
-  email: "admin@admin.com",
-  fullName: "Admin",
-  phone: null,
-  avatarUrl: null,
-  bio: null,
-  slug: "admin",
-  schedule: [],
-  slotStepMinutes: 30,
-  bufferMinutes: 0,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-  passwordHash: '12345678', // Хэш пароля для тестирования (в реальном приложении храните хэши, а не открытые пароли)
-}
-
+/**
+ * Соновной эндпоинт для входа по username or email
+ */
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -36,18 +23,27 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Пароль", type: "password" },
       },
       async authorize(credentials) {
-        // Временная жесткая проверка для тестирования без базы данных
-        if (
-          credentials?.login === mockUser.username &&
-          credentials?.password === mockUser.passwordHash // В реальном приложении сравнивайте с хэшем пароля
-        ) {
-          // Возвращаемый объект запишется в JWT
-          const { id, username, email } = mockUser;
-          return { id, name: username, email } as UserJWT;
-        }
+        // Проверяем, что логин и пароль были переданы
+        if (!credentials?.login || !credentials?.password) return null
 
-        // Если данные не подошли, возвращаем null (пользователь увидит ошибку)
-        return null;
+        try {
+          // Ищем пользователя в базе данных по логину
+          const rows = await sql<UserAuthData[]>`SELECT id, password_hash, role, username FROM users WHERE username = ${credentials?.login} OR email = ${credentials?.login}`;
+
+          // Если пользователь не найден, возвращаем null
+          if (!rows.length) return null
+          const user = rows[0];
+
+          const credentialHash = await hash(credentials.password, SALT_ROUNDS);
+
+          // Сравниваем хэш пароля из базы данных с хэшем введенного пароля
+          if (!compare(credentialHash, user.passwordHash)) return null
+
+          const { id, username, email } = user;
+          return { id, name: username, email } as UserJWT;
+        } catch {
+          return null
+        }
       },
     }),
   ],

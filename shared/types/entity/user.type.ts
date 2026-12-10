@@ -50,8 +50,12 @@ export interface User {
 export interface UserRecord extends User {
   createdAt: Date;
   updatedAt: Date;
-  passwordHash: string | null;
+  passwordHash: string;
 }
+
+export type UserAuthData = Pick<User, 'id' | 'role' | 'email' | 'username'> & {
+  passwordHash: string;
+};
 
 export type UserJWT = Pick<User, 'id' | 'email'> & {
   name: string;

@@ -5,7 +5,7 @@ export const scheme: FormSchema = {
   title: 'Вход в аккаунт',
   fields: [
     {
-      label: 'Имя пользователя',
+      label: 'Имя пользователя или email',
       type: 'text',
       name: 'login',
       placeholder: 'example',

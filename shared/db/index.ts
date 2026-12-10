@@ -1,17 +1,24 @@
 import 'server-only';
 import postgres from 'postgres';
 
-const connectionString = process.env.DATABASE_URL!;
+const connectionString = process.env.DATABASE_URL;
 
-// Предотвращаем создание лишних пулов соединений при hot-reload в Next.js dev-режиме
-const globalForSql = globalThis as unknown as { sql: ReturnType<typeof postgres> | undefined };
+if (!connectionString) {
+  throw new Error('DATABASE_URL не задан в .env.local');
+}
+
+const globalForSql = globalThis as unknown as {
+  sql: ReturnType<typeof postgres> | undefined;
+};
 
 export const sql =
   globalForSql.sql ??
   postgres(connectionString, {
     transform: postgres.camel,
+    max: process.env.NODE_ENV === 'production' ? 10 : 5,
+    idle_timeout: 20,
     types: {
-      // OID 1082 = PostgreSQL DATE -> возвращаем как строку 'YYYY-MM-DD' без сдвига таймзоны
+      // OID 1082 = PostgreSQL DATE -> возвращаем как строку 'YYYY-MM-DD'
       date: {
         to: 1082,
         from: [1082],
@@ -21,4 +28,6 @@ export const sql =
     },
   });
 
-if (process.env.NODE_ENV !== 'production') globalForSql.sql = sql;
+if (process.env.NODE_ENV !== 'production') {
+  globalForSql.sql = sql;
+}

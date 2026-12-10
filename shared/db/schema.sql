@@ -31,7 +31,7 @@ CREATE INDEX idx_users_role ON users (role) WHERE is_active = TRUE;
 -- ============================================================================
 CREATE TABLE locations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    master_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title VARCHAR(100) NOT NULL,
     address VARCHAR(255) NOT NULL,
     description VARCHAR(1000),
@@ -40,14 +40,14 @@ CREATE TABLE locations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_locations_master_id ON locations (master_id) WHERE is_active = TRUE;
+CREATE INDEX idx_locations_user_id ON locations (user_id) WHERE is_active = TRUE;
 
 -- ============================================================================
 -- 3. УСЛУГИ (Привязаны к мастеру)
 -- ============================================================================
 CREATE TABLE services (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    master_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title VARCHAR(120) NOT NULL,
     description VARCHAR(1000),
     price INTEGER NOT NULL CHECK (price >= 0),
@@ -57,7 +57,7 @@ CREATE TABLE services (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_services_master_id ON services (master_id, sort_order) WHERE is_active = TRUE;
+CREATE INDEX idx_services_user_id ON services (user_id, sort_order) WHERE is_active = TRUE;
 
 -- ============================================================================
 -- 4. ЗАПИСИ / БРОНИРОВАНИЯ (Денормализованный временной слепок без FK)
@@ -76,8 +76,8 @@ CREATE TABLE bookings (
     total_price INTEGER NOT NULL CHECK (total_price >= 0),
 
     -- Слепок мастера (без FOREIGN KEY для сохранности истории)
-    master_id_snapshot UUID NOT NULL,
-    master_name_snapshot VARCHAR(100) NOT NULL,
+    user_id_snapshot UUID NOT NULL,
+    user_name_snapshot VARCHAR(100) NOT NULL,
 
     -- Слепок локации (без FOREIGN KEY)
     location_id_snapshot UUID NOT NULL,
@@ -100,7 +100,7 @@ CREATE TABLE bookings (
 
 -- Главный индекс для мгновенного поиска занятых слотов мастера на конкретную дату
 CREATE INDEX idx_bookings_master_date_active
-    ON bookings (master_id_snapshot, booking_date)
+    ON bookings (user_id_snapshot, booking_date)
     WHERE status NOT IN ('cancelled', 'no_show');
 
 -- Индекс для поиска записи клиентом по коду или телефону
