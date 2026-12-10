@@ -135,7 +135,7 @@ export function BookingCard({
         )}
       </div>
 
-      <div className="mt-3 space-y-1.5 border-t border-border pt-3">
+      <div className="space-y-1.5 border-t border-border pt-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
             <User className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />

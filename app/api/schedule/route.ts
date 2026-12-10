@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConfirmedBookings, getMockBookings } from '@/shared/db/mock-data';
+import { sleep } from '@/shared/lib/utils';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -15,6 +16,8 @@ export async function GET(request: NextRequest) {
     if (dateComparison !== 0) return dateComparison;
     return a.startMinutes - b.startMinutes;
   });
+
+  await sleep(1000); // имитация задержки для демонстрации загрузки
 
   return NextResponse.json({
     success: true,

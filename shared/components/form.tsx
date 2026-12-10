@@ -1,6 +1,6 @@
 "use client";
 
-import { FormSchema, FormState } from "@/shared/interfaces";
+import { FormSchema, ActionFormState } from "@/shared/types";
 
 import { Button } from "@/shared/ui";
 import {
@@ -15,20 +15,25 @@ import { useActionState } from "react";
 
 export type FormProps = {
   schema: FormSchema;
-  action: (prevState: FormState, formData: FormData) => Promise<FormState>;
+  action: (prevState: ActionFormState, formData: FormData) => Promise<ActionFormState>;
+  onResultAction?: (state: ActionFormState) => void;
 };
 
-const initialState: FormState = {
-  message: "",
+const initialState: ActionFormState = {
+  success: false,
   timestamp: 0,
   errors: {},
 };
 
-export const Form = ({ schema, action }: FormProps) => {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(
+export const Form = ({ schema, action, onResultAction }: FormProps) => {
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     action,
     initialState,
   );
+
+  if (state.success) {
+    onResultAction?.(state);
+  }
 
   return (
     <form

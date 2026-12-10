@@ -2,19 +2,21 @@
 
 import { redirect } from 'next/navigation'
 
-import { FormState } from '@/shared/interfaces'
+import { ActionFormState } from '@/shared/types'
 import { parseFormData, sleep } from '@/shared/lib/utils'
 
 import { validationSchema } from '../_types/sign-up-form.schema'
 
 export async function signUp(
-  _prevState: FormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ActionFormState> {
   await sleep(350)
 
-  const { success, state } = parseFormData(validationSchema, formData)
-  if (!success) return state
+  const validationState = parseFormData(validationSchema, formData);
+
+  const validationResponse = validationState
+  if (!validationResponse.success) return validationResponse;
 
   redirect('/auth/sign-in')
 }

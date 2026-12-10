@@ -16,7 +16,7 @@ export type DurationMinutes = number;
 export type MoneyAmount = number;
 
 /** Стандартный ответ всех Server Actions */
-export type ActionResult<T = void> =
+export type ActionResult<T = unknown> =
   | { success: true; data?: T, message?: string }
   | { success: false; errors?: Record<string, string[]>, message?: string };
 
