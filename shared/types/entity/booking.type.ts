@@ -1,78 +1,70 @@
 import { z } from 'zod';
 import {
-  UUID,
-  ISODateString,
-  MinutesFromMidnight,
-  DurationMinutes,
-  MoneyAmount,
+  UUIDSchema,
   isoDateSchema,
   minutesSchema,
   durationSchema,
   moneySchema,
 } from '../common.type';
 
-export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'] as const;
-export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+/**
+ * Статусы бронирования
+ */
+export const BOOKING_STATUSES = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  no_show: 'no_show',
+} as const;
+
+const BOOKING_STATUSES_ARRAY = Object.values(BOOKING_STATUSES);
+
+export type BookingStatus = keyof typeof BOOKING_STATUSES;
 
 /** Слепок одной услуги внутри записи (хранится в JSONB массиве servicesSnapshot) */
-export const bookedServiceSnapshotSchema = z.object({
+export const serviceSnapshotSchema = z.object({
   /** Исходный ID услуги (только для аналитики, без FK) */
-  originalServiceId: z.string().uuid(),
+  id: z.uuid(),
   title: z.string(),
   price: moneySchema,
   durationMinutes: durationSchema,
 });
 
-export type BookedServiceSnapshot = z.infer<typeof bookedServiceSnapshotSchema>;
+export type BookedServiceSnapshot = z.infer<typeof serviceSnapshotSchema>;
 
-/** Полная запись (временной слепок бронирования) */
-export interface Booking {
-  id: UUID;
-  /** Короткий читаемый номер записи для клиента (например, 'BK-4912') */
-  bookingCode: string;
-  status: BookingStatus;
 
-  // --- Дата и время (в integer минутах от 00:00 в часовом поясе локации) ---
-  bookingDate: ISODateString;
-  startMinutes: MinutesFromMidnight;
-  endMinutes: MinutesFromMidnight;
-  totalDurationMinutes: DurationMinutes;
-  totalPrice: MoneyAmount;
-
-  // --- Слепок мастера (без FK) ---
-  masterIdSnapshot: UUID;
-  masterNameSnapshot: string;
-
-  // --- Слепок локации (без FK) ---
-  locationIdSnapshot: UUID;
-  locationTitleSnapshot: string;
-  locationAddressSnapshot: string;
-  locationTimezoneSnapshot: string;
-
-  // --- Слепок выбранных услуг (JSONB) ---
-  servicesSnapshot: BookedServiceSnapshot[];
-
-  // --- Данные клиента ---
-  clientName: string;
-  clientPhone: string;
-  clientEmail: string | null;
-  clientComment: string | null;
-
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** Входные данные от клиента при создании бронирования */
-export const createBookingInputSchema = z.object({
-  masterId: z.string().uuid(),
-  locationId: z.string().uuid(),
-  serviceIds: z.array(z.string().uuid()).min(1, 'Выберите хотя бы одну услугу'),
+/** Схема коллекции Booking */
+export const bookingSchema = z.object({
+  id: UUIDSchema,
+  bookingCode: z.string().min(3).max(20),
+  status: z.enum(BOOKING_STATUSES_ARRAY),
   bookingDate: isoDateSchema,
   startMinutes: minutesSchema,
-  clientName: z.string().min(2, 'Введите ваше имя').max(100),
-  clientPhone: z.string().min(6, 'Введите корректный телефон').max(25),
-  clientEmail: z.string().email('Некорректный email').nullable().optional(),
-  clientComment: z.string().max(500).nullable().optional(),
+  endMinutes: minutesSchema,
+  totalDurationMinutes: durationSchema,
+  totalPrice: moneySchema,
+
+  userIdSnapshot: UUIDSchema,
+  userNameSnapshot: z.string().min(1).max(100),
+
+  locationIdSnapshot: UUIDSchema,
+  locationTitleSnapshot: z.string().min(1).max(100),
+  locationAddressSnapshot: z.string().min(1).max(200),
+  locationTimezoneSnapshot: z.string().min(1).max(50),
+
+  servicesSnapshot: z.array(serviceSnapshotSchema).min(1),
+
+  clientName: z.string().min(1).max(100),
+  clientPhone: z.string().min(5).max(25),
+  clientEmail: z.email().nullable(),
+  clientComment: z.string().max(500).nullable(),
+
+  createdAt: z.date(),
+  updatedAt: z.date(),
 });
 
-export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
+export const bookingListSchema = z.array(bookingSchema);
+
+export type Booking = z.infer<typeof bookingSchema>;
+export type BookingList = z.infer<typeof bookingListSchema>;

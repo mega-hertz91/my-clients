@@ -1,30 +1,38 @@
 import type { Session } from "next-auth";
 import { cacheTag } from "next/cache";
+import type { $ZodFlattenedError, $ZodError } from "zod/v4/core";
+import { ZodError, flattenError } from "zod";
 
-import type { Booking } from "@/shared/types";
+import type { BookingList } from "@/shared/types";
+import { bookingListSchema } from "@/shared/types";
 import { sql } from "@/shared/db";
 import { requireUser } from "@/shared/lib/session";
 
 import { Alert, AlertTitle, AlertDescription } from "@/shared/ui/alert";
 
-import { ScheduleList } from '../_components/'
+import { ScheduleList } from "../_components/";
 
 export const ScheduleListWidget = async () => {
   const user = await requireUser();
 
-  return <CachedScheduleListWidget user={user} />
-}
+  return <CachedScheduleListWidget user={user} />;
+};
 
 export const CachedScheduleListWidget = async ({ user }: { user: Session["user"] }) => {
-  'use cache';
-  cacheTag('schedule-list');
+  "use cache";
+  cacheTag("schedule-list");
 
-  let rows: Booking[] = [];
+  let dataRows: BookingList = [];
 
   try {
-    rows = await sql<Booking[]>`SELECT * FROM bookings WHERE user_id_snapshot=${user.id} AND status = 'confirmed' ORDER BY created_at DESC LIMIT 30`;
-  } catch (error) {
-    console.error("Error fetching schedule data:", error);
+    dataRows = await sql`
+        SELECT *
+        FROM bookings
+        WHERE user_id_snapshot=${user.id} AND status = 'confirmed'
+        ORDER BY created_at
+        DESC LIMIT 30`;
+
+  } catch {
     return (
       <Alert variant="destructive">
         <AlertTitle>Ошибка при получении данных</AlertTitle>
@@ -36,5 +44,23 @@ export const CachedScheduleListWidget = async ({ user }: { user: Session["user"]
     );
   }
 
-  return <ScheduleList items={rows} />
-}
+  const { success, data, error } = bookingListSchema.safeParse(dataRows);
+
+  if (!success) {
+    const errors = flattenError(error)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Ошибка валидации данных</AlertTitle>
+        <AlertDescription>
+          {errors.fieldErrors && Object.entries(errors.fieldErrors).map(([field, messages]) => (
+            <div key={field}>
+              <strong>{field}:</strong> {messages?.join(", ")}
+            </div>
+          ))}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return <ScheduleList items={data} />;
+};

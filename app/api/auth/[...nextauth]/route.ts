@@ -1,4 +1,4 @@
-import type { UserAuthData } from "@/shared/types";
+import { userAuthSchema, signInSchema } from "@/shared/types/entity/user.type";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare, hash } from "bcrypt";
@@ -15,7 +15,7 @@ export const authOptions: NextAuthOptions = {
       name: "Credentials",
       // Поля, которые NextAuth автоматически отобразит на своей стандартной форме входа
       credentials: {
-        login: {
+        username: {
           label: "Имя пользователя",
           type: "text",
           placeholder: "admin",
@@ -23,28 +23,34 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Пароль", type: "password" },
       },
       async authorize(credentials) {
-        // Проверяем, что логин и пароль были переданы
-        if (!credentials?.login || !credentials?.password) return null;
-
         try {
+          // Проверяем, что логин и пароль были переданы
+          const credentialsData = signInSchema.parse(credentials);
           // Ищем пользователя в базе данных по логину
-          const rows = await sql<
-            UserAuthData[]
-          >`SELECT id, password_hash, role, avatar_url, username, email FROM users WHERE username = ${credentials?.login} OR email = ${credentials?.login}`;
+          const rows =
+              await sql`
+                SELECT id, password_hash, role, avatar_url, username, email
+                FROM users
+                WHERE username = ${credentialsData.username} OR email = ${credentialsData.username}`;
 
           // Если пользователь не найден, возвращаем null
-          if (!rows.length) return null;
-          const user = rows[0];
+          if (!rows.length) throw new Error("Пользователь не найден");
+          const user = userAuthSchema.parse(rows[0]);
 
           const { passwordHash, ...userFields } = user;
 
-          const credentialHash = await hash(credentials.password, SALT_ROUNDS);
+          const credentialHash = await hash(
+            credentialsData.password,
+            SALT_ROUNDS,
+          );
 
           // Сравниваем хэш пароля из базы данных с хэшем введенного пароля
-          if (!compare(credentialHash, passwordHash)) return null;
+          if (!compare(credentialHash, passwordHash))
+            throw new Error("Неверный пароль");
 
           return userFields;
-        } catch {
+        } catch (error) {
+          console.error("Ошибка авторизации:", error);
           return null;
         }
       },
