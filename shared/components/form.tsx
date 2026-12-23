@@ -13,27 +13,18 @@ import {
 import { Input } from "@/shared/ui";
 import { useActionState } from "react";
 
-export type FormProps = {
-  schema: FormSchema;
-  action: (prevState: ActionFormState, formData: FormData) => Promise<ActionFormState>;
-  onResultAction?: (state: ActionFormState) => void;
+const initialState: ActionFormState<Record<string, unknown>> = {
+  success: 'idle',
 };
 
-const initialState: ActionFormState = {
-  success: false,
-  timestamp: 0,
-  errors: {},
-};
-
-export const Form = ({ schema, action, onResultAction }: FormProps) => {
-  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
+export const Form = <T extends FormSchema>({ schema, action }: {
+  schema: T;
+  action: (prevState: ActionFormState<Record<string, unknown>>, formData: FormData) => Promise<ActionFormState<Record<string, unknown>>>;
+}) => {
+  const [state, formAction, pending] = useActionState<ActionFormState<Record<string, unknown>>, FormData>(
     action,
     initialState,
   );
-
-  if (state.success) {
-    onResultAction?.(state);
-  }
 
   return (
     <form
@@ -51,15 +42,15 @@ export const Form = ({ schema, action, onResultAction }: FormProps) => {
                 placeholder={field.placeholder}
                 name={field.name}
                 aria-invalid={
-                 state?.errors?.[field.name] ? "true" : "false"
+                  !state.success && state.fieldErrors?.[field.name] ? "true" : "false"
                 }
                 aria-describedby={
-                  state?.errors?.[field.name] ? `${field.name}-error` : undefined
+                  !state.success && state.fieldErrors?.[field.name] ? `${field.name}-error` : undefined
                 }
                 defaultValue={state?.values?.[field.name]}
               />
-              {state?.errors?.[field.name] && (
-                <FieldError id={`${field.name}-error`}>{state?.errors[field.name].join(",")}</FieldError>
+              { !state.success && state.fieldErrors?.[field.name] && (
+                <FieldError id={`${field.name}-error`}>{state.fieldErrors?.[field.name]}</FieldError>
               )}
             </Field>
           ))}

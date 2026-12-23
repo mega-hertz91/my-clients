@@ -1,6 +1,6 @@
 'use client'
 
-import type { ActionFormState, SignInInput } from "@/shared/types";
+import type { ActionFormState, SignInInput, ServerAction } from "@/shared/types";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormTemplate } from "../../_components"
@@ -8,8 +8,10 @@ import { signInAction } from '../../_actions'
 import { scheme } from '../../_types/sign-in-form.config';
 import { StatusCodes, ReasonPhrases } from "http-status-codes";
 
-const signInHandler = async (data: SignInInput): Promise<ActionFormState> => {
+
+const signInHandler = async (data: SignInInput): Promise<ActionFormState<SignInInput>> => {
   const timestamp = Date.now();
+
   try {
     const response = await signIn("credentials", {
       redirect: false,
@@ -23,15 +25,14 @@ const signInHandler = async (data: SignInInput): Promise<ActionFormState> => {
         return {
           timestamp,
           success: true,
-          errors: {},
         }
       case StatusCodes.UNAUTHORIZED:
         return {
           timestamp,
-          values: { login : data.login },
+          values: { username : data.username },
           success: false,
-          errors: {
-            login: [ReasonPhrases.UNAUTHORIZED],
+          fieldErrors: {
+            username: [ReasonPhrases.UNAUTHORIZED],
           },
         }
       default:
@@ -41,10 +42,10 @@ const signInHandler = async (data: SignInInput): Promise<ActionFormState> => {
   } catch (error) {
     return {
       timestamp,
-      values: { login : data.login },
+      values: { username : data.username },
       success: false,
-      errors: {
-        login: [(error as Error).message ?? "Ошибка сервера"],
+      fieldErrors: {
+        username: [(error as Error).message ?? "Ошибка сервера"],
       },
     }
   }
@@ -53,11 +54,11 @@ const signInHandler = async (data: SignInInput): Promise<ActionFormState> => {
 export const SignInWidget = () => {
   const router = useRouter();
 
-  const actionCallback = async (_prev: ActionFormState, formData: FormData) => {
-    const { data, ...state } = await signInAction(_prev, formData) as { data?: SignInInput } & ActionFormState;
+  const actionCallback: ServerAction<SignInInput> = async (_prev, formData) => {
+    const state = await signInAction(_prev, formData);
 
-    if (state.success && data) {
-      const authResponse = await signInHandler(data);
+    if (state.success === true && state.data) {
+      const authResponse = await signInHandler(state.data);
 
       if (authResponse.success) {
         router.push("/admin");

@@ -22,8 +22,6 @@ export const RequestsListWidget = async ({ searchParams }: {
   const user = await requireUser();
   const query = await (searchParams);
 
-  console.log(query)
-
   return <CachedRequestsListWidget searchParams={query} user={user} />;
 }
 

@@ -1,9 +1,7 @@
 import type { Session } from "next-auth";
 import { cacheTag } from "next/cache";
-import type { $ZodFlattenedError, $ZodError } from "zod/v4/core";
-import { ZodError, flattenError } from "zod";
+import { flattenError } from "zod";
 
-import type { BookingList } from "@/shared/types";
 import { bookingListSchema } from "@/shared/types";
 import { sql } from "@/shared/db";
 import { requireUser } from "@/shared/lib/session";
@@ -22,7 +20,7 @@ export const CachedScheduleListWidget = async ({ user }: { user: Session["user"]
   "use cache";
   cacheTag("schedule-list");
 
-  let dataRows: BookingList = [];
+  let dataRows: Record<string, unknown>[] = [];
 
   try {
     dataRows = await sql`

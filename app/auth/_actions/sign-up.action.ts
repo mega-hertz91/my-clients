@@ -1,22 +1,34 @@
 'use server'
 
-import { redirect } from 'next/navigation'
-
-import { ActionFormState } from '@/shared/types'
-import { parseFormData, sleep } from '@/shared/lib/utils'
+import type { ServerAction, SignUpInput } from '@/shared/types'
+import { flattenError } from 'zod'
+import { sleep } from '@/shared/lib/utils'
 
 import { signUpSchema as validationSchema } from '@/shared/types/entity'
 
-export async function signUp(
-  _prevState: ActionFormState,
-  formData: FormData,
-): Promise<ActionFormState> {
+export const signUp: ServerAction<SignUpInput> = async (
+  _prevState,
+  formData,
+) => {
   await sleep(350)
 
-  const validationState = parseFormData(validationSchema, formData);
+  const timestamp = Date.now()
+  const { error, data, success } = await validationSchema.safeParseAsync(formData)
 
-  const validationResponse = validationState
-  if (!validationResponse.success) return validationResponse;
+  if (!success) return {
+    timestamp,
+    success: false,
+    fieldErrors: flattenError(error).fieldErrors,
+    values: {
+      email: formData.get('email') as string,
+      username: formData.get('username') as string,
+    },
+  }
 
-  redirect('/auth/sign-in')
+  return {
+    timestamp,
+    success: true,
+    message: 'Регистрация прошла успешно',
+    data,
+  }
 }

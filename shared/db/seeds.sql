@@ -14,7 +14,7 @@ BEGIN
         'master',
         'master_dev',
         'master@example.com',
-        '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', -- хеш для 'secret' (bcrypt)
+        '$2b$10$19Y7aud730hYMDMcZQxDDuoS8vWOM/FC7b8VsE1U6Yxx4EA6oCvl2', -- хеш для '12345678' (bcrypt)
         'Алексей Смирнов',
         '+79990001122',
         'alexey-smirnov',

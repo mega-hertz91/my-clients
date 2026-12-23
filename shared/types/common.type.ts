@@ -25,4 +25,4 @@ export type MoneyAmount = z.infer<typeof moneySchema>;
 /** Стандартный ответ всех Server Actions */
 export type ActionResult<T = unknown> =
   | { success: true; data?: T, message?: string }
-  | { success: false; errors?: Record<string, string[]>, message?: string };
+  | { success: false; error?: Record<string, string[]>, message?: string };

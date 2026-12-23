@@ -1,4 +1,5 @@
-import type { Booking } from "@/shared/types";
+import type { Booking } from "@/shared/types/entity/booking.type";
+import { bookingStatusSchema, bookingSttausCountSchema } from "@/shared/types/entity/booking.type";
 import { sql } from "@/shared/db";
 import { cacheTag } from "next/cache";
 import { Alert, AlertTitle, AlertDescription } from "@/shared/ui/alert";
@@ -10,26 +11,33 @@ export const BookingStatusFilterWidget = async ({ searchParams } : { searchParam
 
   cacheTag('requests-list');
 
-  let rows: { status: Booking['status']; count: number }[] = [];
+  let rawData: Record<string, unknown>[] = [];
   let status: Booking['status'] = 'pending';
 
   const query = (await searchParams);
-  if ('status' in query && query?.status) status = query.status as Booking['status'];
+  const statusValidation = bookingStatusSchema.safeParse(query?.status);
+  if (statusValidation.success) status = statusValidation.data;
 
   try {
-    rows = await sql<{ status: Booking['status']; count: number }[]>`
+    rawData = await sql`
       SELECT status, COUNT(*) as count
       FROM bookings
       WHERE status IN ('pending', 'cancelled')
       GROUP BY status
       ORDER BY status DESC
     `;
+
   } catch {
-    return <Alert variant="destructive">
-      <AlertTitle>Ошибка при получении данных</AlertTitle>
-      <AlertDescription>Произошла ошибка при получении данных о заявках. Пожалуйста, попробуйте позже.</AlertDescription>
-    </Alert>;
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Ошибка при получении данных</AlertTitle>
+        <AlertDescription>Произошла ошибка при получении данных о заявках. Пожалуйста, попробуйте позже.</AlertDescription>
+      </Alert>
+    );
   }
 
-  return <BookingStatusFilter items={rows} currentStatus={status} />;
+  const { success, data } = bookingSttausCountSchema.safeParse(rawData);
+  if (!success) return null;
+
+  return <BookingStatusFilter items={data} currentStatus={status} />;
 }

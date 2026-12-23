@@ -1,10 +1,8 @@
 import { userAuthSchema, signInSchema } from "@/shared/types/entity/user.type";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { compare, hash } from "bcrypt";
+import { compare } from "bcrypt";
 import { sql } from "@/shared/db";
-
-const SALT_ROUNDS = 10;
 
 /**
  * Соновной эндпоинт для входа по username or email
@@ -39,13 +37,10 @@ export const authOptions: NextAuthOptions = {
 
           const { passwordHash, ...userFields } = user;
 
-          const credentialHash = await hash(
-            credentialsData.password,
-            SALT_ROUNDS,
-          );
-
           // Сравниваем хэш пароля из базы данных с хэшем введенного пароля
-          if (!compare(credentialHash, passwordHash))
+          const isPasswordValid = await compare(credentialsData.password, passwordHash);
+
+          if (!isPasswordValid)
             throw new Error("Неверный пароль");
 
           return userFields;

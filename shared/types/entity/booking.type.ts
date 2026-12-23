@@ -20,7 +20,9 @@ export const BOOKING_STATUSES = {
 
 const BOOKING_STATUSES_ARRAY = Object.values(BOOKING_STATUSES);
 
-export type BookingStatus = keyof typeof BOOKING_STATUSES;
+export const bookingStatusSchema = z.enum(BOOKING_STATUSES_ARRAY);
+
+export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 
 /** Слепок одной услуги внутри записи (хранится в JSONB массиве servicesSnapshot) */
 export const serviceSnapshotSchema = z.object({
@@ -38,7 +40,7 @@ export type BookedServiceSnapshot = z.infer<typeof serviceSnapshotSchema>;
 export const bookingSchema = z.object({
   id: UUIDSchema,
   bookingCode: z.string().min(3).max(20),
-  status: z.enum(BOOKING_STATUSES_ARRAY),
+  status: bookingStatusSchema,
   bookingDate: isoDateSchema,
   startMinutes: minutesSchema,
   endMinutes: minutesSchema,
@@ -64,7 +66,20 @@ export const bookingSchema = z.object({
   updatedAt: z.date(),
 });
 
-export const bookingListSchema = z.array(bookingSchema);
-
 export type Booking = z.infer<typeof bookingSchema>;
+
+/*
+* Схема и тип для списка бронирований
+*/
+export const bookingListSchema = z.array(bookingSchema);
 export type BookingList = z.infer<typeof bookingListSchema>;
+
+/**
+ * Схема и тип для статусов и подсчета
+ */
+export const bookingSttausCountSchema = z.array(z.object({
+  status: bookingStatusSchema,
+  count: z.string().transform((val) => parseInt(val, 10)),
+}));
+
+export type BookingStatusCount = z.infer<typeof bookingSttausCountSchema>;

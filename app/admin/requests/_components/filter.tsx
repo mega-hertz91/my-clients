@@ -1,9 +1,9 @@
-import type { Booking } from '@/shared/types';
+import type { Booking, BookingStatusCount } from '@/shared/types';
 import { Badge, Button } from '@/shared/ui';
 import Link from 'next/link';
 
 interface RequestStatusFilterProps {
-  items: { status: Booking['status']; count: number }[];
+  items: BookingStatusCount;
   currentStatus: Booking['status'];
 }
 
