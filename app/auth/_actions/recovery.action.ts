@@ -11,7 +11,7 @@ export const recovery: ServerAction<ResetPasswordInput> = async (
 ) => {
   const timestamp = Date.now();
   await sleep(350);
-  const { error, data, success } = await resetPasswordSchema.safeParseAsync(formData);
+  const { error, data, success } = await resetPasswordSchema.safeParseAsync(Object.fromEntries(formData.entries()));
 
   if (!success) return {
     timestamp,

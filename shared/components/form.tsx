@@ -1,6 +1,8 @@
 "use client";
 
-import { FormSchema, ActionFormState } from "@/shared/types";
+import type { FormSchema, ActionFormState } from "@/shared/types";
+import { z } from "zod";
+import { getFormFields } from "@/shared/lib/utils";
 
 import { Button } from "@/shared/ui";
 import {
@@ -13,27 +15,43 @@ import {
 import { Input } from "@/shared/ui";
 import { useActionState } from "react";
 
-const initialState: ActionFormState<Record<string, unknown>> = {
-  success: 'idle',
+const getDefaultValue = (val: unknown) => {
+  switch (typeof val) {
+    case "string":
+      return val;
+    case "number":
+      return val.toString();
+    case "boolean":
+      return Boolean(val).toString();
+    default:
+      return "";
+  }
+}
+
+export type FormProps<T extends z.ZodObject> = {
+  schema: FormSchema<T>;
+  action: (
+    state: ActionFormState<z.infer<FormSchema<T>["validationSchema"]>>,
+    formData: FormData,
+  ) => Promise<ActionFormState<z.infer<FormSchema<T>["validationSchema"]>>>;
 };
 
-export const Form = <T extends FormSchema>({ schema, action }: {
-  schema: T;
-  action: (prevState: ActionFormState<Record<string, unknown>>, formData: FormData) => Promise<ActionFormState<Record<string, unknown>>>;
-}) => {
-  const [state, formAction, pending] = useActionState<ActionFormState<Record<string, unknown>>, FormData>(
-    action,
-    initialState,
-  );
+export const Form = <T extends z.ZodObject>({
+  schema,
+  action,
+}: FormProps<T>) => {
+  const [state, formAction, pending] = useActionState<
+    ActionFormState<z.infer<FormSchema<T>["validationSchema"]>>,
+    FormData
+  >(action, { success: "idle" });
+
+  const fields = getFormFields(schema.validationSchema);
 
   return (
-    <form
-      action={formAction}
-      className="w-full"
-    >
+    <form action={formAction} className="w-full">
       <FieldSet className="mb-8">
         <FieldGroup>
-          {schema.fields.map((field) => (
+          {fields.map((field) => (
             <Field key={field.name}>
               <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
               <Input
@@ -42,15 +60,25 @@ export const Form = <T extends FormSchema>({ schema, action }: {
                 placeholder={field.placeholder}
                 name={field.name}
                 aria-invalid={
-                  !state.success && state.fieldErrors?.[field.name] ? "true" : "false"
+                  !state.success && state.fieldErrors?.[field.name]
+                    ? "true"
+                    : "false"
                 }
                 aria-describedby={
-                  !state.success && state.fieldErrors?.[field.name] ? `${field.name}-error` : undefined
+                  !state.success && state.fieldErrors?.[field.name]
+                    ? `${field.name}-error`
+                    : undefined
                 }
-                defaultValue={state?.values?.[field.name]}
+                defaultValue={
+                  !state.success && state.values?.[field.name]
+                    ? getDefaultValue(state.values?.[field.name])
+                    : undefined
+                }
               />
-              { !state.success && state.fieldErrors?.[field.name] && (
-                <FieldError id={`${field.name}-error`}>{state.fieldErrors?.[field.name]}</FieldError>
+              {!state.success && state.fieldErrors?.[field.name] && (
+                <FieldError id={`${field.name}-error`}>
+                  {state.fieldErrors?.[field.name]}
+                </FieldError>
               )}
             </Field>
           ))}

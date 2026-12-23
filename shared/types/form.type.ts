@@ -31,12 +31,12 @@ export type FormFieldConfig = {
 export type FormFieldMeta = Omit<FormFieldConfig, 'name'>
 
 // Итоговая схема всей формы
-export type FormSchema = {
+export type FormSchema<T extends z.ZodObject> = {
   id: string;
   title?: string;
   description?: string;
   submitLabel: string;
-  fields: FormFieldConfig[];
+  validationSchema: T; // Схема валидации всей формы (Zod)
 }
 
 export type ActionFormState<T extends Record<string, unknown>> = {
@@ -51,7 +51,7 @@ export type ActionFormState<T extends Record<string, unknown>> = {
   success: false;
   message?: string;
   fieldErrors?: {[ K in keyof T]?: string[]};
-  values?: {[K in keyof T ]?: T[K]};
+  values?: {[ K in keyof T ]?: T[K]};
 }
 
 export type ServerAction<T extends Record<string, unknown>> = (prevState: ActionFormState<T>, formData: FormData) => Promise<ActionFormState<T>>;

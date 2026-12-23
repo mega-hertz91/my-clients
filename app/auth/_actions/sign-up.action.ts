@@ -13,7 +13,7 @@ export const signUp: ServerAction<SignUpInput> = async (
   await sleep(350)
 
   const timestamp = Date.now()
-  const { error, data, success } = await validationSchema.safeParseAsync(formData)
+  const { error, data, success } = await validationSchema.safeParseAsync(Object.fromEntries(formData.entries()))
 
   if (!success) return {
     timestamp,

@@ -1,9 +1,8 @@
-import { FormSchema, signInSchema } from '@/shared/types'
-import { getFormFields } from '@/shared/lib/utils'
+import { type FormSchema, signInSchema } from '@/shared/types'
 
-export const scheme: FormSchema = {
+export const scheme: FormSchema<typeof signInSchema> = {
   id: 'sign-in',
   title: 'Вход в аккаунт',
-  fields: getFormFields(signInSchema),
+  validationSchema: signInSchema,
   submitLabel: 'Войти',
 }
