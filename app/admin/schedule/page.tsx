@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Skeleton } from '@/shared/ui';
+
 import { ContentWrapper, Header } from '../_components/';
-import { BookingConfirmedData } from './_data';
+import { ScheduleListWidget } from './_widgets';
 
 const title = 'Расписание';
 
@@ -29,7 +30,7 @@ export default async function SchedulePage() {
             </div>
           }
         >
-          <BookingConfirmedData />
+          <ScheduleListWidget />
         </Suspense>
       </ContentWrapper>
     </main>

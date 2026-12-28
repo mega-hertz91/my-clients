@@ -1,15 +1,8 @@
-import { FormSchema } from '@/shared/lib/lib/interfaces'
+import { FormSchema, resetPasswordSchema } from '@/shared/types'
 
-export const scheme: FormSchema = {
-  id: 'recovery',
+export const scheme: FormSchema<typeof resetPasswordSchema> = {
+  id: 'recovery-form',
   title: 'Восстановление пароля',
-  fields: [
-    {
-      label: 'Email',
-      type: 'email',
-      name: 'login',
-      placeholder: 'example@example.com',
-    },
-  ],
+  validationSchema: resetPasswordSchema,
   submitLabel: 'Восстановить пароль',
 }

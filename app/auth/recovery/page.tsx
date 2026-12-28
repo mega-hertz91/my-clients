@@ -1,18 +1,18 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 
 import { Button } from "@/shared/components/ui/button"
-
-import { PageTemplate, FormTemplate } from "../_components"
 import { HorizontalLineWithText } from "@/shared/components/ui/horizontal-line"
-import { recovery } from '../_actions'
+
+import { PageTemplate } from "../_components"
 import { scheme } from '../_types/recovery-form.config'
-import { Suspense } from 'react'
+import { RecoveryFormWidget } from './_widgets'
 
 export default async function RecoveryPassword() {
   return (
     <PageTemplate title={scheme.title ?? ''}>
       <Suspense fallback={<div>Loading...</div>}>
-        <FormTemplate schema={scheme} action={recovery} />
+        <RecoveryFormWidget />
       </Suspense>
       <HorizontalLineWithText text="или" />
       <ul className='flex justify-between [&>li]:w-6/12 [&>li]:text-center w-full gap-x-4'>

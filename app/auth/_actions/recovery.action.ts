@@ -1,22 +1,31 @@
-'use server'
+"use server";
 
-import { redirect } from 'next/navigation'
+import type { ServerAction, ResetPasswordInput } from "@/shared/types";
+import { flattenError } from "zod";
+import { sleep } from "@/shared/lib/utils";
+import { resetPasswordSchema } from "@/shared/types/entity";
 
-import { ActionFormState } from '@/shared/types'
-import { parseFormData, sleep } from '@/shared/lib/utils'
+export const recovery: ServerAction<ResetPasswordInput> = async (
+  _prevState,
+  formData
+) => {
+  const timestamp = Date.now();
+  await sleep(350);
+  const { error, data, success } = await resetPasswordSchema.safeParseAsync(Object.fromEntries(formData.entries()));
 
-import { validationSchema } from '../_types/recovery-form.schema'
+  if (!success) return {
+    timestamp,
+    success: false,
+    fieldErrors: flattenError(error).fieldErrors,
+    values: {
+      email: formData.get("email") as string,
+    }
+  }
 
-export async function recovery(
-  _prevState: ActionFormState,
-  formData: FormData,
-): Promise<ActionFormState> {
-  await sleep(350)
-
-  const validationState = parseFormData(validationSchema, formData);
-
-  const validationResponse = validationState
-  if (!validationResponse.success) return validationResponse;
-
-  redirect('/auth/sign-in')
+  return {
+    timestamp,
+    success: true,
+    message: "Пароль успешно изменен",
+    data,
+  }
 }
