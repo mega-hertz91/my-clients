@@ -22,7 +22,7 @@
 
 ### Глобальный уровень (`src/shared/` или `shared/`):
 Сюда выносится ТОЛЬКО то, что переиспользуется в 2+ разных маршрутах:
-- `shared/db/` — Инициализация клиента `postgres.js`.
+- `shared/db/` — Инициализация клиента `postgres.js` (`client.ts`) и слой репозиториев по сущностям (`repositories/{users,locations,services,time-offs,bookings}.repo.ts`) с рантайм-валидацией через Zod.
 - `shared/ui/` — Базовые переиспользуемые UI-компоненты (`shadcn/ui`, включая обертку над `sonner`).
 - `shared/types/` — Глобальные контракты (например, `ActionResult<T>`) и сквозные типы БД.
 - `shared/lib/` — Утилиты (форматирование дат, хелперы, `cn()`).
@@ -51,15 +51,19 @@
 - **Валидация:** Первым шагом внутри каждого Server Action делай валидацию входных аргументов через `.safeParse()` соответствующей Zod-схемы.
 
 ## 5. Database & PostgreJS Rules
-- **Server-Only Isolation:** Клиент БД находится в `@/shared/db` и содержит `import 'server-only';` в первой строке. Импорт `@/shared/db` разрешен ТОЛЬКО внутри `_actions/` и серверных `page.tsx`.
+- **Server-Only Repository Layer:** Клиент БД (`shared/db/client.ts`) и репозитории сущностей (`shared/db/repositories/*.repo.ts`) содержат `import 'server-only';` в первой строке. Импорт `@/shared/db` разрешен ТОЛЬКО внутри `_actions/`, серверных `page.tsx` и `app/api/auth/`. Сырые SQL-запросы должны жить в репозиториях `shared/db/repositories/` (принимая опциональный `db: DbClient = sql` для транзакций), а не дублироваться в `_actions/`.
 - **Naming Convention:** В PostgreSQL используется `snake_case`, в TypeScript — `camelCase`. Клиент `postgres.js` настроен с `transform: postgres.camel`, поэтому маппинг происходит автоматически. Пиши SQL с именами колонок в `snake_case`, а возвращаемые типы описывай в `camelCase`.
-- **Mandatory Query Typing:** Всегда передавай тип возвращаемой строки в дженерик запроса:
+- **Mandatory Runtime Validation (No Unchecked `sql<DomainType[]>`):** Дженерик `sql<Type[]>` в `postgres.js` работает только на этапе компиляции и НЕ гарантирует контракт данных из БД в рантайме. Всегда читай строки как `sql<Record<string, unknown>[]>` и валидируй результат через Zod `.safeParse()` (используя производные схемы через `.pick()`/`.omit()` от базовых сущностей `shared/types/entity/`):
   ```ts
   // Правильно:
-  const rows = await sql<Booking[]>`SELECT id, service_id, start_time FROM bookings WHERE id = ${id}`;
-  
+  const rows = await sql<Record<string, unknown>[]>`
+    SELECT id, booking_code, status FROM bookings WHERE id = ${id}
+  `;
+  const parsed = bookingSummarySchema.safeParse(rows[0]);
+  if (!parsed.success) return { success: false, error: 'Некорректные данные в БД' };
+
   // Запрещено:
-  const rows = await sql`SELECT * FROM bookings`;
+  const rows = await sql<Booking[]>`SELECT * FROM bookings`;
   ```
 - **SQL Injection Safety:** Передавай параметры ТОЛЬКО через интерполяцию тегового шаблона `` sql`... ${param}` ``. Использование `sql.unsafe()` категорически запрещено.
 - **Transactions for Booking:** Любое создание или изменение бронирования с проверкой доступности времени ОБЯЗАНО выполняться в транзакции `sql.begin(async (sql) => { ... })` с блокировкой (`FOR UPDATE`), чтобы исключить двойную запись на один слот.
@@ -76,3 +80,9 @@
 - **Визуальная иерархия:** На одном экране или в одной модалке должна быть максимум одна акцентная кнопка (`variant="default"`). Второстепенные действия используют `variant="outline"` или `variant="ghost"`. Деструктивные пункты внутри `DropdownMenuItem` помечаются классом `text-destructive focus:text-destructive`.
 - **Уведомления (Sonner):** Для всех пользовательских уведомлений используется исключительно `toast` из `sonner` (компонент `<Toaster />` подключен в корневом `layout.tsx`). Вызывай `toast.success(...)` и `toast.error(...)` ТОЛЬКО внутри `_widgets/` при обработке ответа `ActionResult<T>` от Server Actions. Не используй `alert()` и не создавай кастомные плашки ошибок под формой, если ошибка относится ко всему действию (кроме `fieldErrors` для конкретных полей инпутов).
 - **Чистый и компактный интерфейс:** Избегай визуального шума. Используй `Badge` для статусов (например, «Подтверждено», «Ожидает»), `Skeleton` для состояний загрузки и лаконичные отступы (`gap-4`, `p-4`, `p-6`).
+
+## 8. Spec-Driven Development (OpenSpec)
+- **Источник правды о поведении:** Актуальные продуктовые требования и сценарии доменов хранятся в `openspec/specs/<domain>/spec.md`, а правила оформления артефактов — в `openspec/config.yaml` и `openspec/README.md`.
+- **Перед началом задачи:** Прочитай релевантные спеки в `openspec/specs/`, чтобы не сломать существующие сценарии и контракты.
+- **Планирование изменений:** Для нетривиальных фич и изменений поведения сначала оформляй изменение в `openspec/changes/<change-name>/` (`proposal.md`, дельта-спеки `ADDED`/`MODIFIED`/`REMOVED`, `design.md`, `tasks.md`).
+- **Синхронизация после реализации:** После завершения и проверки задачи (`tsc` + `lint`) переноси дельты в `openspec/specs/` и переноси папку изменения в `openspec/changes/archive/`.

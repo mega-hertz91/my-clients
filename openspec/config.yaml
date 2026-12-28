@@ -1,0 +1,60 @@
+schema: spec-driven
+
+context: |
+  Проект: my-clients — микро-SaaS для онлайн-бронирования услуг (панель мастера/администратора и публичная запись).
+  Язык документации и спецификаций: русский (с RFC 2119 ключевыми словами SHALL/MUST/SHOULD/MAY).
+
+  Технический стек:
+  - Framework: Next.js 16 (App Router, cacheComponents: true, reactCompiler: true, Turbopack), React 19, TypeScript (strict)
+  - Backend: Next.js Server Actions ('use server') без отдельного REST-слоя (кроме NextAuth в app/api/auth/[...nextauth])
+  - Auth: NextAuth v4 (CredentialsProvider + JWT-сессии, защита /admin/:path* через proxy.ts, серверный хелпер getCurrentUser/requireUser в shared/lib/session.ts)
+  - Database: PostgreSQL + postgres.js (shared/db/client.ts с import 'server-only', transform: postgres.camel, DATE -> строка 'YYYY-MM-DD') + слой репозиториев по сущностям в shared/db/repositories/ (users, locations, services, time-offs, bookings)
+  - Validation: Zod v4 (единый источник схем и типов через z.infer, meta() для автогенерации форм через shared/components/form.tsx)
+  - UI & Styling: Tailwind CSS v4, shadcn/ui (@base-ui/react) в shared/ui/, lucide-react, sonner, react-virtuoso
+  - Dates: date-fns + date-fns-tz; рабочее время и слоты хранятся в минутах от полуночи (0..1439 / 1..1440)
+
+  Архитектура (FDA — Feature-Driven Architecture вокруг маршрутов):
+  - Маршрут: page.tsx, _types/, _actions/, _widgets/, _components/
+  - Глобальный слой (shared/): только то, что переиспользуется в 2+ маршрутах (shared/db, shared/ui, shared/types, shared/components, shared/lib)
+  - Зависимости: маршруты не импортируют _actions/_widgets/_components друг друга; _components не вызывают Server Actions и не показывают toast напрямую
+  - Контракты Server Actions: ActionResult<T> из @/shared/types для обычных вызовов и ServerAction<T> / ActionFormState<T> для форм <Form />
+
+  Модель данных (shared/db/schema.sql):
+  - users: мастера и админы, JSONB schedule (7 дней), slot_step_minutes (5..120), buffer_minutes (0..60), уникальный slug/username/email
+  - locations: локации мастера с IANA timezone
+  - services: услуги мастера (price, duration_minutes, sort_order)
+  - bookings: записи с денормализованными слепками мастера, локации и массива услуг (services_snapshot JSONB) без FK
+  - time_offs: отгулы и частичные исключения графика, перекрывающие базовое расписание и обеды
+
+  Ключевые ограничения (см. AGENTS.md):
+  - Строгий TypeScript без any, @ts-ignore, @ts-expect-error
+  - Единый источник правды для типов и схем: базовые сущности БД описываются один раз в shared/types/entity/ (Zod-схема + z.infer); любые проекции, DTO, SQL-строки и входные схемы MUST строиться через .pick()/.omit()/.extend() и TypeScript Pick/Omit, не дублируя уже существующие поля и интерфейсы
+  - Рантайм-валидация всех ответов БД и слой репозиториев: все SQL-запросы MUST располагаться в shared/db/repositories/<entity>.repo.ts (принимая опциональный db: DbClient = sql для работы внутри транзакций sql.begin), выполняться как db<Record<string, unknown>[]>`...` и валидироваться через Zod `.safeParse()` с возвратом ActionResult<T>; писать сырой SQL напрямую в `_actions/` запрещено (кроме оркестрации транзакций через sql.begin)
+  - Валидация Zod v4: использовать flattenError (или shared/lib/utils getFieldErrors), запрещён устаревший error.flatten()
+  - Для обработки дискриминированных объединений (outcomes транзакций, статусов) предпочитать исчерпывающий switch/case вместо цепочек if
+  - Next.js 16 cacheComponents: не делать await params/searchParams в верхнеуровневом page.tsx вне <Suspense>; публичные и справочные чтения кэшировать через 'use cache' + cacheTag с инвалидацией updateTag
+  - Семантические токены shadcn/ui (без хардкода цветов и палитровых классов Tailwind)
+  - Уведомления через sonner вызываются только в _widgets/
+  - В SQL запрещён sql.unsafe() и SELECT *; параметры только через теговый шаблон sql`...`
+  - Новые мутации MUST работать с PostgreSQL (не использовать legacy shared/db/mock-data.ts)
+  - Создание/перенос бронирования с проверкой доступности слотов MUST выполняться в sql.begin(...) с блокировкой FOR UPDATE
+
+rules:
+  proposal:
+    - Пиши на русском языке, кратко и конкретно
+    - Явно указывай разделы: «Проблема / Цель», «Входит в скоуп», «Не входит в скоуп», «Затронутые домены» и «Влияние на БД»
+    - Если изменение затрагивает существующие спецификации из openspec/specs/, перечисли имена этих доменов
+  specs:
+    - Пиши описания и сценарии на русском языке, используя RFC 2119 ключевые слова (SHALL, MUST, SHOULD, MAY)
+    - Используй стандартные заголовки OpenSpec: ## Purpose, ## Requirements (или ## ADDED / MODIFIED / REMOVED Requirements для дельт), ### Requirement: <Название>, #### Scenario: <Название>
+    - Каждое требование MUST содержать минимум один блок #### Scenario: с шагами - **WHEN** и - **THEN** (при необходимости - **AND**)
+    - Для MODIFIED Requirements приводи полный обновлённый блок требования; для REMOVED Requirements указывай **Reason** и **Migration**
+  design:
+    - Описывай изменения схемы БД (shared/db/schema.sql), индексов и ограничений, если они требуются
+    - Указывай структуру файлов по FDA (_types/, _actions/, _widgets/, _components/, shared/)
+    - Фиксируй контракты Zod-схем (как производные от базовых сущностей shared/types/entity/ через .pick()/.omit()/.extend() или Pick/Omit), Server Actions (ActionResult<T> или ActionFormState<T>) и стратегию инвалидации кэша (revalidatePath / cacheTag / updateTag)
+    - Для операций с бронированиями и слотами обязательно описывай транзакционность (FOR UPDATE) и обработку часовых поясов
+  tasks:
+    - Структурируй задачи в порядке: 1) Типы и Zod-схемы, 2) БД и Server Actions, 3) UI-компоненты (_components), 4) Виджеты и страницы (_widgets, page.tsx), 5) Верификация
+    - Каждая задача должна быть компактной и проверяемой, со ссылками на целевые пути файлов
+    - Финальный шаг MUST включать проверку типов и линтера (pnpm exec tsc --noEmit && pnpm lint)

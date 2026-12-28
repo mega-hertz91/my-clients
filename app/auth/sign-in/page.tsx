@@ -2,8 +2,7 @@
 
 import Link from "next/link"
 
-import { Button } from "@/shared/components/ui/button"
-import { HorizontalLineWithText } from "@/shared/components/ui/horizontal-line"
+import { Button, HorizontalLineWithText } from "@/shared/ui"
 
 import { PageTemplate } from "../_components/"
 import { SignInWidget } from "./_widgets"

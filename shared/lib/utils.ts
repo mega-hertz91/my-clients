@@ -1,9 +1,33 @@
 export { cn } from "cn";
-import { z } from "zod";
+import { flattenError, z } from "zod";
 import { FormFieldConfig } from "../types";
+
+/**
+ * Извлекает словарь ошибок полей из ZodError через актуальный flattenError (Zod v4).
+ */
+export function getFieldErrors(error: z.ZodError): Record<string, string[]> {
+  const { fieldErrors } = flattenError(error);
+  const result: Record<string, string[]> = {};
+  for (const [key, messages] of Object.entries(fieldErrors)) {
+    if (Array.isArray(messages) && messages.length > 0) {
+      result[key] = messages;
+    }
+  }
+  return result;
+}
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Форматирование минут от полуночи (0..1440) в строку формата "HH:mm"
+ */
+export function formatMinutesToTime(minutes: number): string {
+  const clamped = Math.max(0, Math.min(1440, Math.trunc(minutes)));
+  const hh = Math.floor(clamped / 60);
+  const mm = clamped % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
 
 // const DEFAULT_EXCLUDE = ["password", "confirmPassword", "newPassword"];
 

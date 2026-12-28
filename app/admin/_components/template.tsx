@@ -3,7 +3,7 @@
 import {  type JSX } from "react";
 import { signOut, useSession } from "next-auth/react";
 
-import { Button } from "@/shared/components/ui/button";
+import { Button } from "@/shared/ui";
 import { LogOut } from "lucide-react";
 
 // TODO: move to shared/ui, use from layout admin.
@@ -24,7 +24,7 @@ export const Header = ({
   const { data: session } = useSession();
 
   return (
-    <header className="sticky top-0 bg-white/60 z-1000 p-4 backdrop-blur pr-6">
+    <header className="sticky top-0 bg-background/80 z-1000 p-4 backdrop-blur pr-6">
       <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
       {children}
 

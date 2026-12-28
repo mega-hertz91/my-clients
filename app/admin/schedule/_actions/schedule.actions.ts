@@ -2,24 +2,38 @@
 
 import { revalidatePath } from 'next/cache';
 import { flattenError } from 'zod';
-import { sql } from '@/shared/db';
+import {
+  getActiveBookingIntervalsForDate,
+  getConfirmedScheduleDayGroups,
+  getTimeOffsForDate,
+  lockBookingDurationById,
+  sql,
+  updateBookingDetails,
+} from '@/shared/db';
 import { getCurrentUser } from '@/shared/lib/session';
-import type { ActionResult, ServerAction } from '@/shared/types';
+import { getFieldErrors } from '@/shared/lib/utils';
+import {
+  UUIDSchema,
+  type ActionResult,
+  type ServerAction,
+} from '@/shared/types';
 import {
   editBookingVisibleSchema,
   getScheduleDaysInputSchema,
   parseHHMMToMinutes,
-  scheduleBookingSchema,
-  scheduleDayGroupSchema,
   type EditBookingVisibleInput,
   type ScheduleBooking,
   type SchedulePageData,
 } from '../_types/schedule.types';
 
-/**
- * Загрузка расписания, сгруппированного по дням на стороне PostgreSQL,
- * с курсорной пагинацией по booking_date.
- */
+type UpdateTransactionOutcome =
+  | { status: 'not_found' }
+  | { status: 'out_of_day' }
+  | { status: 'slot_conflict' }
+  | { status: 'time_off_conflict' }
+  | { status: 'db_error'; error: string }
+  | { status: 'ok'; booking: ScheduleBooking };
+
 export async function getScheduleDaysAction(
   input: unknown = {}
 ): Promise<ActionResult<SchedulePageData>> {
@@ -33,88 +47,16 @@ export async function getScheduleDaysAction(
     return {
       success: false,
       error: 'Некорректные параметры запроса расписания',
-      fieldErrors: parsedInput.error.flatten().fieldErrors,
+      fieldErrors: getFieldErrors(parsedInput.error),
     };
   }
 
-  const { cursorDate = null, limit } = parsedInput.data;
-
-  try {
-    const rows = await sql<Record<string, unknown>[]>`
-      SELECT
-        booking_date AS date,
-        (booking_date = CURRENT_DATE) AS is_today,
-        COUNT(*)::int AS total_count,
-        json_agg(
-          json_build_object(
-            'id', id,
-            'bookingCode', booking_code,
-            'status', status,
-            'bookingDate', booking_date,
-            'startMinutes', start_minutes,
-            'endMinutes', end_minutes,
-            'totalDurationMinutes', total_duration_minutes,
-            'totalPrice', total_price,
-            'userIdSnapshot', user_id_snapshot,
-            'userNameSnapshot', user_name_snapshot,
-            'locationIdSnapshot', location_id_snapshot,
-            'locationTitleSnapshot', location_title_snapshot,
-            'locationAddressSnapshot', location_address_snapshot,
-            'locationTimezoneSnapshot', location_timezone_snapshot,
-            'servicesSnapshot', services_snapshot,
-            'clientName', client_name,
-            'clientPhone', client_phone,
-            'clientEmail', client_email,
-            'clientComment', client_comment,
-            'createdAt', created_at,
-            'updatedAt', updated_at
-          )
-          ORDER BY start_minutes ASC, id ASC
-        ) AS bookings
-      FROM bookings
-      WHERE user_id_snapshot = ${user.id}
-        AND status = 'confirmed'
-        AND (${cursorDate}::date IS NULL OR booking_date > ${cursorDate}::date)
-      GROUP BY booking_date
-      ORDER BY booking_date ASC
-      LIMIT ${limit + 1}
-    `;
-
-    const hasMore = rows.length > limit;
-    const pageRows = hasMore ? rows.slice(0, limit) : rows;
-
-    const parsedGroups = scheduleDayGroupSchema.array().safeParse(pageRows);
-    if (!parsedGroups.success) {
-      console.error('getScheduleDaysAction parse error:', parsedGroups.error);
-      return {
-        success: false,
-        error: 'Ошибка валидации данных расписания',
-      };
-    }
-
-    const groups = parsedGroups.data;
-    const nextCursor = hasMore ? (groups[groups.length - 1]?.date ?? null) : null;
-
-    return {
-      success: true,
-      data: {
-        groups,
-        nextCursor,
-        hasMore,
-      },
-    };
-  } catch (error) {
-    console.error('getScheduleDaysAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось загрузить расписание',
-    };
-  }
+  return getConfirmedScheduleDayGroups(user.id, {
+    cursorDate: parsedInput.data.cursorDate ?? null,
+    limit: parsedInput.data.limit,
+  });
 }
 
-/**
- * Обновление записи из формы быстрого редактирования.
- */
 export async function updateScheduleBookingAction(
   bookingId: string,
   _prevState: Parameters<ServerAction<EditBookingVisibleInput>>[0],
@@ -128,6 +70,11 @@ export async function updateScheduleBookingAction(
   const user = await getCurrentUser();
   if (!user?.id) {
     return { timestamp, success: false, message: 'Необходимо авторизоваться' };
+  }
+
+  const parsedBookingId = UUIDSchema.safeParse(bookingId);
+  if (!parsedBookingId.success) {
+    return { timestamp, success: false, message: 'Запись не найдена' };
   }
 
   const rawValues = Object.fromEntries(formData.entries());
@@ -166,69 +113,117 @@ export async function updateScheduleBookingAction(
   }
 
   try {
-    const rows = await sql<Record<string, unknown>[]>`
-      UPDATE bookings
-      SET
-        booking_date = ${parsed.data.bookingDate},
-        start_minutes = ${startMinutes},
-        end_minutes = LEAST(1440, ${startMinutes} + total_duration_minutes),
-        client_name = ${parsed.data.clientName},
-        client_phone = ${parsed.data.clientPhone},
-        client_comment = ${parsed.data.clientComment}
-      WHERE id = ${bookingId}
-        AND user_id_snapshot = ${user.id}
-      RETURNING
-        id,
-        booking_code,
-        status,
-        booking_date,
-        start_minutes,
-        end_minutes,
-        total_duration_minutes,
-        total_price,
-        user_id_snapshot,
-        user_name_snapshot,
-        location_id_snapshot,
-        location_title_snapshot,
-        location_address_snapshot,
-        location_timezone_snapshot,
-        services_snapshot,
-        client_name,
-        client_phone,
-        client_email,
-        client_comment,
-        created_at,
-        updated_at
-    `;
+    const outcome = await sql.begin<UpdateTransactionOutcome>(async (tx) => {
+      const targetRes = await lockBookingDurationById(
+        parsedBookingId.data,
+        user.id,
+        tx
+      );
+      if (!targetRes.success) return { status: 'db_error', error: targetRes.error };
+      if (!targetRes.data) return { status: 'not_found' };
 
-    if (rows.length === 0) {
-      return {
-        timestamp,
-        success: false,
-        message: 'Запись не найдена',
-        values: parsed.data,
-      };
+      const endMinutes = startMinutes + targetRes.data.totalDurationMinutes;
+      if (endMinutes > 1440) return { status: 'out_of_day' };
+
+      const activeRes = await getActiveBookingIntervalsForDate(
+        user.id,
+        parsed.data.bookingDate,
+        { excludeBookingId: parsedBookingId.data, lock: true },
+        tx
+      );
+      if (!activeRes.success) return { status: 'db_error', error: activeRes.error };
+
+      const hasBookingConflict = activeRes.data.some(
+        (slot) => slot.startMinutes < endMinutes && slot.endMinutes > startMinutes
+      );
+      if (hasBookingConflict) return { status: 'slot_conflict' };
+
+      const timeOffsRes = await getTimeOffsForDate(
+        user.id,
+        parsed.data.bookingDate,
+        tx
+      );
+      if (!timeOffsRes.success) {
+        return { status: 'db_error', error: timeOffsRes.error };
+      }
+
+      const hasTimeOffConflict = timeOffsRes.data.some((off) => {
+        if (off.isFullDay) return true;
+        if (off.startMinutes === null || off.endMinutes === null) return false;
+        return off.startMinutes < endMinutes && off.endMinutes > startMinutes;
+      });
+      if (hasTimeOffConflict) return { status: 'time_off_conflict' };
+
+      const updatedRes = await updateBookingDetails(
+        parsedBookingId.data,
+        user.id,
+        {
+          bookingDate: parsed.data.bookingDate,
+          startMinutes,
+          endMinutes,
+          clientName: parsed.data.clientName,
+          clientPhone: parsed.data.clientPhone,
+          clientComment: parsed.data.clientComment,
+        },
+        tx
+      );
+      if (!updatedRes.success) {
+        return { status: 'db_error', error: updatedRes.error };
+      }
+      if (!updatedRes.data) return { status: 'not_found' };
+
+      return { status: 'ok', booking: updatedRes.data };
+    });
+
+    switch (outcome.status) {
+      case 'not_found':
+        return {
+          timestamp,
+          success: false,
+          message: 'Запись не найдена',
+          values: parsed.data,
+        };
+      case 'out_of_day':
+        return {
+          timestamp,
+          success: false,
+          message: 'Запись выходит за пределы суток (24:00)',
+          fieldErrors: { startTime: ['Запись выходит за пределы суток (24:00)'] },
+          values: parsed.data,
+        };
+      case 'slot_conflict':
+        return {
+          timestamp,
+          success: false,
+          message: 'Выбранное время пересекается с другой записью',
+          fieldErrors: { startTime: ['Время уже занято другой записью'] },
+          values: parsed.data,
+        };
+      case 'time_off_conflict':
+        return {
+          timestamp,
+          success: false,
+          message: 'Выбранное время перекрывается отгулом',
+          fieldErrors: { startTime: ['На это время запланирован отгул'] },
+          values: parsed.data,
+        };
+      case 'db_error':
+        return {
+          timestamp,
+          success: false,
+          message: outcome.error,
+          values: parsed.data,
+        };
+      case 'ok':
+        revalidatePath('/admin/schedule');
+        return {
+          timestamp,
+          success: true,
+          message: 'Запись обновлена',
+          data: parsed.data,
+          booking: outcome.booking,
+        };
     }
-
-    const parsedBooking = scheduleBookingSchema.safeParse(rows[0]);
-    if (!parsedBooking.success) {
-      console.error('updateScheduleBookingAction parse error:', parsedBooking.error);
-      return {
-        timestamp,
-        success: false,
-        message: 'Ошибка валидации обновлённой записи',
-      };
-    }
-
-    revalidatePath('/admin/schedule');
-
-    return {
-      timestamp,
-      success: true,
-      message: 'Запись обновлена',
-      data: parsed.data,
-      booking: parsedBooking.data,
-    };
   } catch (error) {
     console.error('updateScheduleBookingAction error:', error);
     return {

@@ -16,6 +16,6 @@ export const getCurrentUser = cache(async () => {
 // Хелпер для защищенных страниц — сразу редиректит, если не залогинен
 export async function requireUser() {
   const user = await getCurrentUser();
-  if (!user) redirect('/login');
+  if (!user) redirect('/auth/sign-in');
   return user;
 }

@@ -1,15 +1,17 @@
 import { z } from 'zod';
-import { userSchema, type FormSchema, type UserRole } from '@/shared/types';
+import {
+  userProfileSchema,
+  type FormSchema,
+  type UserProfile,
+  type UserRole,
+} from '@/shared/types';
 
 /**
- * Схема профиля пользователя из таблицы users (без schedule и updatedAt).
+ * Схема профиля пользователя — реэкспорт единого источника правды userProfileSchema.
  */
-export const profileSchema = userSchema.omit({
-  schedule: true,
-  updatedAt: true,
-});
+export const profileSchema = userProfileSchema;
 
-export type Profile = z.infer<typeof profileSchema>;
+export type Profile = UserProfile;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Администратор',

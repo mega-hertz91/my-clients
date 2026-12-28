@@ -77,9 +77,50 @@ export type BookingList = z.infer<typeof bookingListSchema>;
 /**
  * Схема и тип для статусов и подсчета
  */
-export const bookingSttausCountSchema = z.array(z.object({
+export const bookingStatusCountSchema = z.array(z.object({
   status: bookingStatusSchema,
-  count: z.string().transform((val) => parseInt(val, 10)),
+  count: z.coerce.number().int().min(0),
 }));
 
-export type BookingStatusCount = z.infer<typeof bookingSttausCountSchema>;
+export type BookingStatusCount = z.infer<typeof bookingStatusCountSchema>;
+
+/**
+ * Бронирование, возвращаемое из json_agg в SQL (createdAt/updatedAt приходят строками).
+ */
+export const scheduleBookingSchema = bookingSchema.extend({
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export type ScheduleBooking = z.infer<typeof scheduleBookingSchema>;
+
+/**
+ * Группа подтверждённых записей за один день, сформированная в PostgreSQL.
+ */
+export const scheduleDayGroupSchema = z.object({
+  date: isoDateSchema,
+  isToday: z.boolean(),
+  totalCount: z.number().int().min(0),
+  bookings: z.array(scheduleBookingSchema),
+});
+
+export type ScheduleDayGroup = z.infer<typeof scheduleDayGroupSchema>;
+
+export const bookingIntervalSchema = bookingSchema.pick({
+  id: true,
+  startMinutes: true,
+  endMinutes: true,
+});
+
+export type BookingInterval = z.infer<typeof bookingIntervalSchema>;
+
+export const bookingDurationRowSchema = bookingSchema.pick({
+  id: true,
+  totalDurationMinutes: true,
+});
+
+export type BookingDurationRow = z.infer<typeof bookingDurationRowSchema>;
+
+export const bookingCodeRowSchema = bookingSchema.pick({
+  bookingCode: true,
+});

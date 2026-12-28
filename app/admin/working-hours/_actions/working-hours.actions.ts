@@ -1,29 +1,28 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
-import { sql } from '@/shared/db';
+import { revalidatePath, updateTag } from 'next/cache';
+import {
+  createTimeOff,
+  deleteTimeOff,
+  getTimeOffsByUserId,
+  getUserScheduleById,
+  updateUserSchedule,
+} from '@/shared/db';
 import { getCurrentUser } from '@/shared/lib/session';
+import { getFieldErrors } from '@/shared/lib/utils';
 import {
   createTimeOffSchema,
   type ActionResult,
   type TimeOff,
   type UserSchedule,
 } from '@/shared/types';
-import {
-  deleteTimeOffSchema,
-  normalizeWeeklySchedule,
-  updateWeeklyScheduleSchema,
-  type UserScheduleRow,
-} from '../_types';
+import { deleteTimeOffSchema, updateWeeklyScheduleSchema } from '../_types';
 
 export interface WorkingHoursPageData {
   schedule: UserSchedule[];
   timeOffs: TimeOff[];
 }
 
-/**
- * Загрузка базового недельного расписания текущего пользователя.
- */
 export async function getWeeklyScheduleAction(): Promise<
   ActionResult<UserSchedule[]>
 > {
@@ -32,69 +31,18 @@ export async function getWeeklyScheduleAction(): Promise<
     return { success: false, error: 'Необходимо авторизоваться' };
   }
 
-  try {
-    const userRows = await sql<UserScheduleRow[]>`
-      SELECT schedule
-      FROM users
-      WHERE id = ${user.id}
-      LIMIT 1
-    `;
-
-    return {
-      success: true,
-      data: normalizeWeeklySchedule(userRows[0]?.schedule),
-    };
-  } catch (error) {
-    console.error('getWeeklyScheduleAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось загрузить график работы',
-    };
-  }
+  return getUserScheduleById(user.id);
 }
 
-/**
- * Загрузка списка отгулов текущего пользователя.
- */
 export async function getTimeOffsAction(): Promise<ActionResult<TimeOff[]>> {
   const user = await getCurrentUser();
   if (!user?.id) {
     return { success: false, error: 'Необходимо авторизоваться' };
   }
 
-  try {
-    const timeOffRows = await sql<TimeOff[]>`
-      SELECT
-        id,
-        user_id,
-        start_date,
-        end_date,
-        is_full_day,
-        start_minutes,
-        end_minutes,
-        reason,
-        created_at
-      FROM time_offs
-      WHERE user_id = ${user.id}
-      ORDER BY start_date ASC, start_minutes ASC NULLS FIRST, created_at DESC
-    `;
-
-    return {
-      success: true,
-      data: timeOffRows,
-    };
-  } catch (error) {
-    console.error('getTimeOffsAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось загрузить список отгулов',
-    };
-  }
+  return getTimeOffsByUserId(user.id);
 }
 
-/**
- * Загрузка базового недельного расписания и отгулов текущего пользователя.
- */
 export async function getWorkingHoursAction(): Promise<
   ActionResult<WorkingHoursPageData>
 > {
@@ -103,52 +51,23 @@ export async function getWorkingHoursAction(): Promise<
     return { success: false, error: 'Необходимо авторизоваться' };
   }
 
-  try {
-    const [userRows, timeOffRows] = await Promise.all([
-      sql<UserScheduleRow[]>`
-        SELECT schedule
-        FROM users
-        WHERE id = ${user.id}
-        LIMIT 1
-      `,
-      sql<TimeOff[]>`
-        SELECT
-          id,
-          user_id,
-          start_date,
-          end_date,
-          is_full_day,
-          start_minutes,
-          end_minutes,
-          reason,
-          created_at
-        FROM time_offs
-        WHERE user_id = ${user.id}
-        ORDER BY start_date ASC, start_minutes ASC NULLS FIRST, created_at DESC
-      `,
-    ]);
+  const [scheduleResult, timeOffsResult] = await Promise.all([
+    getUserScheduleById(user.id),
+    getTimeOffsByUserId(user.id),
+  ]);
 
-    const schedule = normalizeWeeklySchedule(userRows[0]?.schedule);
+  if (!scheduleResult.success) return scheduleResult;
+  if (!timeOffsResult.success) return timeOffsResult;
 
-    return {
-      success: true,
-      data: {
-        schedule,
-        timeOffs: timeOffRows,
-      },
-    };
-  } catch (error) {
-    console.error('getWorkingHoursAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось загрузить график работы',
-    };
-  }
+  return {
+    success: true,
+    data: {
+      schedule: scheduleResult.data,
+      timeOffs: timeOffsResult.data,
+    },
+  };
 }
 
-/**
- * Сохранение базового недельного расписания (7 дней) в users.schedule.
- */
 export async function updateWeeklyScheduleAction(
   input: unknown
 ): Promise<ActionResult<UserSchedule[]>> {
@@ -166,7 +85,8 @@ export async function updateWeeklyScheduleAction(
     }
     return {
       success: false,
-      error: parsed.error.issues[0]?.message ?? 'Проверьте корректность графика работы',
+      error:
+        parsed.error.issues[0]?.message ?? 'Проверьте корректность графика работы',
       fieldErrors,
     };
   }
@@ -175,36 +95,14 @@ export async function updateWeeklyScheduleAction(
     (a, b) => a.dayOfWeek - b.dayOfWeek
   );
 
-  try {
-    const rows = await sql<UserScheduleRow[]>`
-      UPDATE users
-      SET schedule = ${sql.json(sortedSchedule)}
-      WHERE id = ${user.id}
-      RETURNING schedule
-    `;
+  const result = await updateUserSchedule(user.id, sortedSchedule);
+  if (!result.success) return result;
 
-    if (rows.length === 0) {
-      return { success: false, error: 'Пользователь не найден' };
-    }
-
-    revalidatePath('/admin/working-hours');
-
-    return {
-      success: true,
-      data: normalizeWeeklySchedule(rows[0].schedule),
-    };
-  } catch (error) {
-    console.error('updateWeeklyScheduleAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось сохранить график работы',
-    };
-  }
+  revalidatePath('/admin/working-hours');
+  updateTag('public-booking-master');
+  return result;
 }
 
-/**
- * Создание отгула / исключения графика (перекрывает базовое расписание и обеды).
- */
 export async function createTimeOffAction(
   input: unknown
 ): Promise<ActionResult<TimeOff>> {
@@ -218,65 +116,18 @@ export async function createTimeOffAction(
     return {
       success: false,
       error: parsed.error.issues[0]?.message ?? 'Проверьте данные отгула',
-      fieldErrors: parsed.error.flatten().fieldErrors,
+      fieldErrors: getFieldErrors(parsed.error),
     };
   }
 
-  const data = parsed.data;
-  const startMinutes = data.isFullDay ? null : data.startMinutes;
-  const endMinutes = data.isFullDay ? null : data.endMinutes;
-  const reason = data.reason?.trim() ? data.reason.trim() : null;
+  const result = await createTimeOff(user.id, parsed.data);
+  if (!result.success) return result;
 
-  try {
-    const rows = await sql<TimeOff[]>`
-      INSERT INTO time_offs (
-        user_id,
-        start_date,
-        end_date,
-        is_full_day,
-        start_minutes,
-        end_minutes,
-        reason
-      )
-      VALUES (
-        ${user.id},
-        ${data.startDate},
-        ${data.endDate},
-        ${data.isFullDay},
-        ${startMinutes},
-        ${endMinutes},
-        ${reason}
-      )
-      RETURNING
-        id,
-        user_id,
-        start_date,
-        end_date,
-        is_full_day,
-        start_minutes,
-        end_minutes,
-        reason,
-        created_at
-    `;
-
-    revalidatePath('/admin/working-hours/time-offs');
-
-    return {
-      success: true,
-      data: rows[0],
-    };
-  } catch (error) {
-    console.error('createTimeOffAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось добавить отгул',
-    };
-  }
+  revalidatePath('/admin/working-hours/time-offs');
+  updateTag('public-booking-master');
+  return result;
 }
 
-/**
- * Удаление отгула текущего пользователя.
- */
 export async function deleteTimeOffAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
@@ -290,32 +141,14 @@ export async function deleteTimeOffAction(
     return {
       success: false,
       error: 'Некорректный идентификатор отгула',
-      fieldErrors: parsed.error.flatten().fieldErrors,
+      fieldErrors: getFieldErrors(parsed.error),
     };
   }
 
-  try {
-    const rows = await sql<{ id: string }[]>`
-      DELETE FROM time_offs
-      WHERE id = ${parsed.data.id} AND user_id = ${user.id}
-      RETURNING id
-    `;
+  const result = await deleteTimeOff(parsed.data.id, user.id);
+  if (!result.success) return result;
 
-    if (rows.length === 0) {
-      return { success: false, error: 'Отгул не найден' };
-    }
-
-    revalidatePath('/admin/working-hours/time-offs');
-
-    return {
-      success: true,
-      data: { id: rows[0].id },
-    };
-  } catch (error) {
-    console.error('deleteTimeOffAction error:', error);
-    return {
-      success: false,
-      error: 'Не удалось удалить отгул',
-    };
-  }
+  revalidatePath('/admin/working-hours/time-offs');
+  updateTag('public-booking-master');
+  return result;
 }

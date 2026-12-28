@@ -1,8 +1,8 @@
-import { userAuthSchema, signInSchema } from "@/shared/types/entity/user.type";
+import { signInSchema } from "@/shared/types/entity/user.type";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare } from "bcrypt";
-import { sql } from "@/shared/db";
+import { getUserForAuth } from "@/shared/db";
 
 /**
  * Соновной эндпоинт для входа по username or email
@@ -22,26 +22,19 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         try {
-          // Проверяем, что логин и пароль были переданы
-          const credentialsData = signInSchema.parse(credentials);
-          // Ищем пользователя в базе данных по логину
-          const rows =
-              await sql`
-                SELECT id, password_hash, role, avatar_url, username, email
-                FROM users
-                WHERE username = ${credentialsData.username} OR email = ${credentialsData.username}`;
+          const parsedCredentials = signInSchema.safeParse(credentials);
+          if (!parsedCredentials.success) return null;
 
-          // Если пользователь не найден, возвращаем null
-          if (!rows.length) throw new Error("Пользователь не найден");
-          const user = userAuthSchema.parse(rows[0]);
+          const userRes = await getUserForAuth(parsedCredentials.data.username);
+          if (!userRes.success || !userRes.data) return null;
 
-          const { passwordHash, ...userFields } = user;
+          const { passwordHash, ...userFields } = userRes.data;
+          const isPasswordValid = await compare(
+            parsedCredentials.data.password,
+            passwordHash
+          );
 
-          // Сравниваем хэш пароля из базы данных с хэшем введенного пароля
-          const isPasswordValid = await compare(credentialsData.password, passwordHash);
-
-          if (!isPasswordValid)
-            throw new Error("Неверный пароль");
+          if (!isPasswordValid) return null;
 
           return userFields;
         } catch (error) {

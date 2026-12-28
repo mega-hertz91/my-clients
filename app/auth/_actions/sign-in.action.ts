@@ -11,8 +11,6 @@ export const signInAction: ServerAction<SignInInput> = async (
   const timestamp = Date.now();
   const { success, error, data } = await validationSchema.safeParseAsync(Object.fromEntries(formData.entries()));
 
-  console.log(success, error, data)
-
   if (!success) {
     return {
       timestamp,

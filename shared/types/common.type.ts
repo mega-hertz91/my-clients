@@ -6,6 +6,7 @@ export const minutesSchema = z.number().int().min(0).max(1439);
 export const durationSchema = z.number().int().min(5).max(1440);
 export const moneySchema = z.number().int().min(0);
 export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Формат даты YYYY-MM-DD');
+export const idRowSchema = z.object({ id: UUIDSchema });
 
 /** UUID строки */
 export type UUID = z.infer<typeof UUIDSchema>;
@@ -21,8 +22,3 @@ export type DurationMinutes = z.infer<typeof durationSchema>;
 
 /** Стоимость в минимальных единицах валюты (копейки/центы) или целых рублях */
 export type MoneyAmount = z.infer<typeof moneySchema>;
-
-/** Стандартный ответ всех Server Actions */
-export type ActionResult<T = unknown> =
-  | { success: true; data?: T, message?: string }
-  | { success: false; error?: Record<string, string[]>, message?: string };

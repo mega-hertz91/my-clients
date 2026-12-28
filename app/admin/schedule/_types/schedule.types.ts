@@ -1,7 +1,19 @@
 import { z } from 'zod';
 import { isoDateSchema, minutesSchema, UUIDSchema } from '@/shared/types/common.type';
-import { bookingSchema } from '@/shared/types/entity/booking.type';
+import {
+  scheduleBookingSchema,
+  scheduleDayGroupSchema,
+  type ScheduleBooking,
+  type ScheduleDayGroup,
+} from '@/shared/types/entity/booking.type';
 import type { FormSchema } from '@/shared/types/form.type';
+
+export {
+  scheduleBookingSchema,
+  scheduleDayGroupSchema,
+  type ScheduleBooking,
+  type ScheduleDayGroup,
+};
 
 export const createBookingActionSchema = z.object({
   clientName: z.string().min(2, 'Имя должно содержать не менее 2 символов').max(100),
@@ -34,28 +46,6 @@ export const cancelBookingActionSchema = z.object({
 });
 
 export type CancelBookingActionInput = z.infer<typeof cancelBookingActionSchema>;
-
-/**
- * Бронирование, возвращаемое из json_agg в SQL (createdAt/updatedAt приходят строками).
- */
-export const scheduleBookingSchema = bookingSchema.extend({
-  createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
-});
-
-export type ScheduleBooking = z.infer<typeof scheduleBookingSchema>;
-
-/**
- * Группа записей за один день, сформированная на стороне PostgreSQL.
- */
-export const scheduleDayGroupSchema = z.object({
-  date: isoDateSchema,
-  isToday: z.boolean(),
-  totalCount: z.number().int().min(0),
-  bookings: z.array(scheduleBookingSchema),
-});
-
-export type ScheduleDayGroup = z.infer<typeof scheduleDayGroupSchema>;
 
 export const getScheduleDaysInputSchema = z.object({
   cursorDate: isoDateSchema.nullable().optional(),
@@ -158,4 +148,33 @@ export function parseHHMMToMinutes(value: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function removeBookingFromGroups(
+  groups: ScheduleDayGroup[],
+  bookingId: string
+): ScheduleDayGroup[] {
+  return groups
+    .map((group) => {
+      const bookings = group.bookings.filter((b) => b.id !== bookingId);
+      return { ...group, bookings, totalCount: bookings.length };
+    })
+    .filter((group) => group.bookings.length > 0);
+}
+
+export function upsertBookingInGroups(
+  groups: ScheduleDayGroup[],
+  updated: ScheduleBooking
+): ScheduleDayGroup[] {
+  const withoutOld = removeBookingFromGroups(groups, updated.id);
+  const existingIndex = withoutOld.findIndex((g) => g.date === updated.bookingDate);
+  if (existingIndex === -1) return withoutOld;
+
+  return withoutOld.map((group, idx) => {
+    if (idx !== existingIndex) return group;
+    const bookings = [...group.bookings, updated].sort(
+      (a, b) => a.startMinutes - b.startMinutes
+    );
+    return { ...group, bookings, totalCount: bookings.length };
+  });
 }

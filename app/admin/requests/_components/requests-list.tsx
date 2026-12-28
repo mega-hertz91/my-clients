@@ -1,45 +1,20 @@
 'use client';
 
-import { toast } from 'sonner';
-import type { Booking } from '@/shared/types/entity/booking.type';
+import type { Booking } from '@/shared/types';
 import { BookingCard } from '@/shared/components';
 import { EmptyRequests } from './empty-requests';
 
-interface RequestsListWidgetProps {
+interface RequestsListProps {
   items: Booking[];
-  approveRequestAction: (id: string) => Promise<Booking | null>;
-  rejectRequestAction: (id: string) => Promise<Booking | null>;
+  onApprove: (id: string) => void;
+  onReject: (id: string) => void;
 }
 
-export const  RequestsList = ({ items, approveRequestAction, rejectRequestAction }: RequestsListWidgetProps) => {
-  async function handleApprove(id: string) {
-    try {
-      const booking = await approveRequestAction(id);
-      if (!booking) {
-        toast.error('Произошла ошибка при подтверждении заявки');
-        return;
-      }
-
-      toast.success(`Заявка ${booking.bookingCode} подтверждена`);
-    } catch {
-      toast.error('Произошла ошибка при подтверждении заявки');
-    }
-  }
-
-  async function handleReject(id: string) {
-    try {
-      const booking = await rejectRequestAction(id);
-      if (!booking) {
-        toast.error('Произошла ошибка при отклонении заявки');
-        return;
-      }
-
-      toast.success(`Заявка ${booking.bookingCode} отклонена`);
-    } catch {
-      toast.error('Произошла ошибка при отклонении заявки');
-    }
-  }
-
+export const RequestsList = ({
+  items,
+  onApprove,
+  onReject,
+}: RequestsListProps) => {
   return (
     <div className="space-y-6">
       {items.length === 0 ? (
@@ -52,12 +27,12 @@ export const  RequestsList = ({ items, approveRequestAction, rejectRequestAction
               booking={booking}
               showDate
               showCreatedAt
-              onApprove={handleApprove}
-              onReject={handleReject}
+              onApprove={onApprove}
+              onReject={onReject}
             />
           ))}
         </div>
       )}
     </div>
   );
-}
+};

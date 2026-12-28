@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { Badge } from '@/shared/ui';
@@ -50,6 +52,13 @@ export function ProfileSummary({ profile }: ProfileSummaryProps) {
         <p className="truncate text-xs text-muted-foreground">
           @{profile.username} · В системе с {createdLabel}
         </p>
+        <Link
+          href={`/booking/${profile.slug}`}
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          <span>/booking/{profile.slug}</span>
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </Link>
       </div>
     </div>
   );

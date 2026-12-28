@@ -13,18 +13,19 @@ import { scheme } from "../../_types/recovery-form.config";
 export const RecoveryFormWidget = () => {
   const router = useRouter();
 
-  const actionCallback = async (_prev: ActionFormState, formData: FormData) => {
-    const { data, ...state } = (await recovery(_prev, formData)) as {
-      data?: ResetPasswordInput;
-    } & ActionFormState;
+  const actionCallback = async (
+    _prev: ActionFormState<ResetPasswordInput>,
+    formData: FormData
+  ): Promise<ActionFormState<ResetPasswordInput>> => {
+    const state = await recovery(_prev, formData);
 
-    if (state.success && data) {
-      toast.success(`Письмо отправлено на ${data.email}`, {
+    if (state.success === true && state.data) {
+      toast.success(`Письмо отправлено на ${state.data.email}`, {
         description:
           "Пожалуйста, проверьте вашу почту и следуйте инструкциям для восстановления пароля.",
       });
 
-      router.push("/auth/sign-in"); // TODO: можно сделать таймер на 5 секунд и потом редиректить, чтобы пользователь успел прочитать сообщение
+      router.push("/auth/sign-in");
     }
 
     return state;

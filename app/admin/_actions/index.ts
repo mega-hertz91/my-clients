@@ -1,29 +1,46 @@
 'use server';
 
-import type { Booking } from "@/shared/types";
-import { sql } from "@/shared/db";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from 'next/cache';
+import { updateBookingStatus } from '@/shared/db';
+import { getCurrentUser } from '@/shared/lib/session';
+import {
+  UUIDSchema,
+  type ActionResult,
+  type Booking,
+} from '@/shared/types';
 
-export const confirmBooking = async (id: string) => {
-  try {
-    const rows = await sql<Booking[]>`UPDATE bookings SET status = 'confirmed' WHERE id = ${id} RETURNING *`;
-    if (!rows.length) return null;
-    updateTag('requests-list');
-    return rows[0];
-  } catch (error) {
-    console.error("Error fetching booking data:", error);
-    return null;
+async function changeBookingStatus(
+  id: unknown,
+  nextStatus: 'confirmed' | 'cancelled'
+): Promise<ActionResult<Booking>> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return { success: false, error: 'Необходимо авторизоваться' };
   }
-};
 
-export const rejectBooking = async (id: string) => {
-  try {
-    const rows = await sql<Booking[]>`UPDATE bookings SET status = 'cancelled' WHERE id = ${id} RETURNING *`;
-    if (!rows.length) return null;
-    updateTag('requests-list');
-    return rows[0];
-  } catch (error) {
-    console.error("Error fetching booking data:", error);
-    return null;
+  const parsedId = UUIDSchema.safeParse(id);
+  if (!parsedId.success) {
+    return { success: false, error: 'Некорректный идентификатор записи' };
   }
-};
+
+  const result = await updateBookingStatus(parsedId.data, user.id, nextStatus);
+  if (!result.success) return result;
+  if (!result.data) return { success: false, error: 'Запись не найдена' };
+
+  updateTag('requests-list');
+  revalidatePath('/admin/schedule');
+
+  return { success: true, data: result.data };
+}
+
+export async function confirmBooking(
+  id: unknown
+): Promise<ActionResult<Booking>> {
+  return changeBookingStatus(id, 'confirmed');
+}
+
+export async function rejectBooking(
+  id: unknown
+): Promise<ActionResult<Booking>> {
+  return changeBookingStatus(id, 'cancelled');
+}

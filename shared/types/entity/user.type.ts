@@ -56,6 +56,45 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>;
 
 /**
+ * Публичный/профильный срез пользователя (колонки users без schedule, password_hash и updatedAt)
+ */
+export const userProfileSchema = userSchema.omit({
+  schedule: true,
+  updatedAt: true,
+});
+
+export type UserProfile = z.infer<typeof userProfileSchema>;
+
+/**
+ * Схема пользователя с графиком работы (полные безопасные колонки таблицы users)
+ */
+export const userWithScheduleSchema = userProfileSchema.extend({
+  schedule: userScheduleSchema.array().length(7),
+});
+
+export type UserWithSchedule = z.infer<typeof userWithScheduleSchema>;
+
+/**
+ * Схема строки users при чтении/блокировке слотов и расписания
+ */
+export const userScheduleRowSchema = z.object({
+  schedule: z.unknown(),
+});
+
+export const lockedUserBookingRowSchema = userSchema
+  .pick({
+    id: true,
+    fullName: true,
+    slotStepMinutes: true,
+    bufferMinutes: true,
+  })
+  .extend({
+    schedule: z.unknown(),
+  });
+
+export type LockedUserBookingRow = z.infer<typeof lockedUserBookingRowSchema>;
+
+/**
  * Схема для создания нового пользователя (админа или мастера)
  */
 export const userRecordSchema = userSchema.extend({

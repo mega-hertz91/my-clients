@@ -2,7 +2,7 @@ import { Calendar, Clock, MapPin, MoreHorizontal, Phone, User } from 'lucide-rea
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import type { Booking, BookingStatus } from '@/shared/types/entity/booking.type';
-import { formatMinutesToTime } from '@/shared/db/mock-data';
+import { formatMinutesToTime } from '@/shared/lib/utils';
 import {
   Badge,
   Button,
@@ -26,9 +26,9 @@ export interface BookingCardProps {
 function getStatusBadge(status: BookingStatus) {
   switch (status) {
     case 'confirmed':
-      return <Badge variant="secondary" className="text-xs font-normal bg-green-100 text-green-700">Подтверждено</Badge>;
+      return <Badge variant="secondary" className="text-xs font-normal bg-primary/10 text-primary">Подтверждено</Badge>;
     case 'pending':
-      return <Badge variant="outline" className="text-xs font-normal bg-yellow-100 text-yellow-700">Ожидает</Badge>;
+      return <Badge variant="secondary" className="text-xs font-normal bg-secondary text-secondary-foreground">Ожидает</Badge>;
     case 'cancelled':
       return <Badge variant="destructive" className="text-xs font-normal">Отклонено</Badge>;
     case 'completed':
