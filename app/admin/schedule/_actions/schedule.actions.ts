@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { flattenError } from 'zod';
 import {
   getActiveBookingIntervalsForDate,
@@ -216,6 +216,7 @@ export async function updateScheduleBookingAction(
         };
       case 'ok':
         revalidatePath('/admin/schedule');
+        updateTag('public-booking-slots');
         return {
           timestamp,
           success: true,

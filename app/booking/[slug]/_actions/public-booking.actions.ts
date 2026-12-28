@@ -106,6 +106,76 @@ export async function getPublicMasterDataAction(
   return getCachedPublicMasterData(parsedSlug.data);
 }
 
+async function getCachedDayAvailability(
+  masterId: string,
+  bookingDate: string
+) {
+  'use cache';
+
+  cacheTag(
+    'public-booking-slots',
+    `public-slots-${masterId}`,
+    `public-slots-${masterId}-${bookingDate}`
+  );
+
+  const [bookingsRes, timeOffsRes] = await Promise.all([
+    getActiveBookingIntervalsForDate(masterId, bookingDate),
+    getTimeOffsForDate(masterId, bookingDate),
+  ]);
+
+  if (!bookingsRes.success) return bookingsRes;
+  if (!timeOffsRes.success) return timeOffsRes;
+
+  return {
+    success: true as const,
+    data: {
+      activeBookings: bookingsRes.data,
+      timeOffs: timeOffsRes.data,
+    },
+  };
+}
+
+async function getCachedMasterAndBookingContext(
+  masterSlug: string,
+  locationId: string,
+  serviceIds: string[]
+) {
+  'use cache';
+
+  cacheTag('public-booking-master', `public-master-${masterSlug}`);
+
+  const masterRes = await getActiveUserForBookingBySlug(masterSlug);
+  if (!masterRes.success) return masterRes;
+  if (!masterRes.data) return { success: false as const, error: 'Мастер не найден' };
+
+  const master = masterRes.data;
+  const [locationRes, servicesRes] = await Promise.all([
+    getActiveLocationById(locationId, master.id),
+    getActiveServicesByIds(master.id, serviceIds),
+  ]);
+
+  if (!locationRes.success) return locationRes;
+  if (!locationRes.data) {
+    return { success: false as const, error: 'Выбранная локация недоступна' };
+  }
+  if (!servicesRes.success) return servicesRes;
+  if (servicesRes.data.length !== serviceIds.length) {
+    return {
+      success: false as const,
+      error: 'Одна или несколько выбранных услуг недоступны',
+    };
+  }
+
+  return {
+    success: true as const,
+    data: {
+      master,
+      location: locationRes.data,
+      services: servicesRes.data,
+    },
+  };
+}
+
 export async function getAvailableSlotsAction(
   input: unknown
 ): Promise<ActionResult<AvailableSlotsResult>> {
@@ -119,46 +189,29 @@ export async function getAvailableSlotsAction(
   }
 
   const { masterSlug, locationId, serviceIds, bookingDate } = parsed.data;
+  const sortedServiceIds = [...serviceIds].sort();
 
-  const masterRes = await getActiveUserForBookingBySlug(masterSlug);
-  if (!masterRes.success) return masterRes;
-  if (!masterRes.data) return { success: false, error: 'Мастер не найден' };
+  const ctxRes = await getCachedMasterAndBookingContext(
+    masterSlug,
+    locationId,
+    sortedServiceIds
+  );
+  if (!ctxRes.success) return ctxRes;
 
-  const master = masterRes.data;
-
-  const [locationRes, servicesRes] = await Promise.all([
-    getActiveLocationById(locationId, master.id),
-    getActiveServicesByIds(master.id, serviceIds),
-  ]);
-
-  if (!locationRes.success) return locationRes;
-  if (!locationRes.data) {
-    return { success: false, error: 'Выбранная локация недоступна' };
-  }
-  if (!servicesRes.success) return servicesRes;
-  if (servicesRes.data.length !== serviceIds.length) {
-    return { success: false, error: 'Одна или несколько выбранных услуг недоступны' };
-  }
-
-  const location = locationRes.data;
+  const { master, location, services } = ctxRes.data;
   const dateWindow = getBookingDateWindow(location.timezone);
   if (!isDateWithinHorizon(bookingDate, dateWindow)) {
     return { success: false, error: 'Запись доступна только на ближайшие 30 дней' };
   }
 
-  const totalDurationMinutes = servicesRes.data.reduce(
+  const totalDurationMinutes = services.reduce(
     (sum, s) => sum + s.durationMinutes,
     0
   );
-  const totalPrice = servicesRes.data.reduce((sum, s) => sum + s.price, 0);
+  const totalPrice = services.reduce((sum, s) => sum + s.price, 0);
 
-  const [bookingsRes, timeOffsRes] = await Promise.all([
-    getActiveBookingIntervalsForDate(master.id, bookingDate),
-    getTimeOffsForDate(master.id, bookingDate),
-  ]);
-
-  if (!bookingsRes.success) return bookingsRes;
-  if (!timeOffsRes.success) return timeOffsRes;
+  const availabilityRes = await getCachedDayAvailability(master.id, bookingDate);
+  if (!availabilityRes.success) return availabilityRes;
 
   const slots = computeAvailableSlots({
     bookingDate,
@@ -166,8 +219,8 @@ export async function getAvailableSlotsAction(
     slotStepMinutes: master.slotStepMinutes,
     bufferMinutes: master.bufferMinutes,
     totalDurationMinutes,
-    activeBookings: bookingsRes.data,
-    timeOffs: timeOffsRes.data,
+    activeBookings: availabilityRes.data.activeBookings,
+    timeOffs: availabilityRes.data.timeOffs,
     dateWindow,
   });
 
@@ -336,7 +389,10 @@ export async function createPublicBookingAction(
         return { success: false, error: outcome.error };
       case 'ok':
         updateTag('requests-list');
+        updateTag('public-booking-slots');
+        updateTag('public-booking-master');
         revalidatePath('/admin/requests');
+        revalidatePath(`/booking/${data.masterSlug}`);
         return { success: true, data: outcome.confirmation };
     }
   } catch (error) {

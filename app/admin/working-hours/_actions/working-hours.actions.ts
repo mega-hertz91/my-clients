@@ -100,6 +100,7 @@ export async function updateWeeklyScheduleAction(
 
   revalidatePath('/admin/working-hours');
   updateTag('public-booking-master');
+  updateTag('public-booking-slots');
   return result;
 }
 
@@ -125,6 +126,7 @@ export async function createTimeOffAction(
 
   revalidatePath('/admin/working-hours/time-offs');
   updateTag('public-booking-master');
+  updateTag('public-booking-slots');
   return result;
 }
 
@@ -150,5 +152,6 @@ export async function deleteTimeOffAction(
 
   revalidatePath('/admin/working-hours/time-offs');
   updateTag('public-booking-master');
+  updateTag('public-booking-slots');
   return result;
 }

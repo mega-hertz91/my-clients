@@ -4,6 +4,13 @@ DECLARE
     v_loc_id  UUID := '890b1ab7-cbe8-4704-ae40-5a3f5ebf4009';
     v_srv1_id UUID := '4e19cb77-056f-4cc3-8b38-45f97274f234';
     v_srv2_id UUID := 'de05f538-6daf-4b6d-a449-fe07064b4127';
+    v_srv3_id UUID := '7f2c9a11-4b3e-4d8a-9c52-1a84b6e3d003';
+    v_srv4_id UUID := '8b4d1c22-5e6f-4a9b-8d63-2b95c7f4e004';
+    v_srv5_id UUID := '9c5e2d33-6f7a-4b0c-9e74-3ca6d805f005';
+    v_srv6_id UUID := 'ad6f3e44-708b-4c1d-af85-4db7e9160006';
+    v_srv7_id UUID := 'be704f55-819c-4d2e-b096-5ec8fa271007';
+    v_srv8_id UUID := 'cf815066-92ad-4e3f-81a7-6fd90b382008';
+    v_srv9_id UUID := 'd0926177-a3be-4f40-92b8-70ea1c493009';
 
     v_schedule JSONB := '[
         {"dayOfWeek": 1, "isWorking": true, "startMinutes": 540, "endMinutes": 1080, "breakStartMinutes": 780, "breakEndMinutes": 840},
@@ -108,11 +115,22 @@ BEGIN
         timezone = EXCLUDED.timezone,
         is_active = EXCLUDED.is_active;
 
-    -- 3. Услуги
+    -- 3. Услуги (9 позиций для проверки прокрутки списка на мобильном экране)
+    DELETE FROM services
+    WHERE user_id = v_user_id
+      AND id NOT IN (v_srv1_id, v_srv2_id, v_srv3_id, v_srv4_id, v_srv5_id, v_srv6_id, v_srv7_id, v_srv8_id, v_srv9_id);
+
     INSERT INTO services (id, user_id, title, description, price, duration_minutes, sort_order, is_active)
     VALUES
         (v_srv1_id, v_user_id, 'Мужская стрижка', 'Мытьё головы, стрижка и укладка.', 1500, 60, 1, TRUE),
-        (v_srv2_id, v_user_id, 'Оформление бороды', 'Моделирование и контур бороды.', 900, 30, 2, TRUE)
+        (v_srv2_id, v_user_id, 'Оформление бороды', 'Моделирование и контур бороды.', 900, 30, 2, TRUE),
+        (v_srv3_id, v_user_id, 'Стрижка + борода', 'Комплексный уход: стрижка, моделирование бороды и укладка.', 2200, 90, 3, TRUE),
+        (v_srv4_id, v_user_id, 'Стрижка машинкой (1–2 насадки)', 'Быстрая и аккуратная стрижка под насадку с окантовкой.', 800, 30, 4, TRUE),
+        (v_srv5_id, v_user_id, 'Детская стрижка (до 12 лет)', 'Комфортная стрижка с учётом структуры волос.', 1100, 45, 5, TRUE),
+        (v_srv6_id, v_user_id, 'Королевское бритьё', 'Распаривание горячим полотенцем, бритьё опасной бритвой и уход.', 1300, 45, 6, TRUE),
+        (v_srv7_id, v_user_id, 'Камуфляж седины', 'Тонирование волос или бороды с естественным оттенком.', 1200, 30, 7, TRUE),
+        (v_srv8_id, v_user_id, 'Укладка и стайлинг', 'Мытьё головы и профессиональная укладка к мероприятию.', 600, 20, 8, TRUE),
+        (v_srv9_id, v_user_id, 'Удаление волос воском', 'Деликатная коррекция зон лица (нос, уши, межбровье).', 500, 15, 9, TRUE)
     ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title,
         description = EXCLUDED.description,

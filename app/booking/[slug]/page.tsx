@@ -34,10 +34,12 @@ async function BookingPageContent({ params }: BookingPageProps) {
 
   if (!result.success) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Ошибка загрузки</AlertTitle>
-        <AlertDescription>{result.error}</AlertDescription>
-      </Alert>
+      <div className="p-4">
+        <Alert variant="destructive">
+          <AlertTitle>Ошибка загрузки</AlertTitle>
+          <AlertDescription>{result.error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -48,33 +50,37 @@ async function BookingPageContent({ params }: BookingPageProps) {
   const { master, locations, services } = result.data;
   const isUnavailable = locations.length === 0 || services.length === 0;
 
-  return (
-    <div className="space-y-6">
-      <MasterHeader master={master} />
+  if (isUnavailable) {
+    return (
+      <div className="flex h-full flex-col">
+        <MasterHeader master={master} />
+        <div className="p-4">
+          <Alert>
+            <AlertTitle>Онлайн-запись временно недоступна</AlertTitle>
+            <AlertDescription>
+              Мастер ещё не добавил активные услуги или локации для записи.
+            </AlertDescription>
+          </Alert>
+        </div>
+      </div>
+    );
+  }
 
-      {isUnavailable ? (
-        <Alert>
-          <AlertTitle>Онлайн-запись временно недоступна</AlertTitle>
-          <AlertDescription>
-            Мастер ещё не добавил активные услуги или локации для записи.
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <BookingFlowWidget data={result.data} />
-      )}
-    </div>
-  );
+  return <BookingFlowWidget data={result.data} />;
 }
 
 export default function PublicBookingPage({ params }: BookingPageProps) {
   return (
-    <main className="min-h-svh px-4 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <main className="flex h-svh flex-col overflow-hidden">
       <Suspense
         fallback={
-          <div className="space-y-4" role="status">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-44 w-full" />
+          <div className="flex h-full flex-col justify-between p-4" role="status">
+            <div className="space-y-3">
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-28 w-full" />
+            </div>
+            <Skeleton className="h-14 w-full" />
           </div>
         }
       >

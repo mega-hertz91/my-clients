@@ -1,56 +1,81 @@
 'use client';
 
+import { CalendarClock, Clock, MapPin } from 'lucide-react';
 import { Button } from '@/shared/ui';
 
 interface BookingActionBarProps {
   selectedCount: number;
-  totalDurationMinutes: number;
+  selectedTitles: string;
   totalPrice: number;
-  summaryText: string | null;
-  canBook: boolean;
-  onOpenDrawer: () => void;
+  totalDurationMinutes: number;
+  locationTitle?: string;
+  dateTimeLabel: string | null;
+  hintText: string;
+  actionLabel: string;
+  disabled: boolean;
+  onAction: () => void;
 }
 
 export function BookingActionBar({
   selectedCount,
-  totalDurationMinutes,
+  selectedTitles,
   totalPrice,
-  summaryText,
-  canBook,
-  onOpenDrawer,
+  totalDurationMinutes,
+  locationTitle,
+  dateTimeLabel,
+  hintText,
+  actionLabel,
+  disabled,
+  onAction,
 }: BookingActionBarProps) {
   return (
-    <div className="fixed bottom-4 left-1/2 z-10 w-11/12 max-w-xl -translate-x-1/2 rounded-2xl border border-border/60 bg-background/90 p-3 shadow-sm backdrop-blur">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          {selectedCount > 0 ? (
-            <p className="truncate text-sm font-semibold text-foreground tabular-nums">
-              {totalPrice} ₽ · {totalDurationMinutes} мин
-            </p>
-          ) : (
-            <p className="truncate text-sm font-medium text-muted-foreground">
-              Выберите услуги
-            </p>
-          )}
-          <p className="truncate text-xs text-muted-foreground">
-            {summaryText ??
-              (selectedCount > 0
-                ? 'Выберите дату и свободное время'
-                : 'Отметьте минимум одну услугу')}
+    <footer className="shrink-0 space-y-3 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="space-y-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 truncate text-sm font-medium text-foreground">
+            {selectedCount > 0 ? selectedTitles : 'Услуги не выбраны'}
           </p>
+          {selectedCount > 0 && (
+            <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
+              {totalPrice} ₽
+            </span>
+          )}
         </div>
 
-        <Button
-          type="button"
-          variant="default"
-          size="lg"
-          disabled={!canBook}
-          onClick={onOpenDrawer}
-          className="shrink-0"
-        >
-          Записаться
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {selectedCount > 0 && (
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+              {totalDurationMinutes} мин
+            </span>
+          )}
+          {locationTitle && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{locationTitle}</span>
+            </span>
+          )}
+          {dateTimeLabel ? (
+            <span className="inline-flex items-center gap-1 font-medium text-foreground tabular-nums">
+              <CalendarClock className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              {dateTimeLabel}
+            </span>
+          ) : (
+            <span>{hintText}</span>
+          )}
+        </div>
       </div>
-    </div>
+
+      <Button
+        type="button"
+        variant="default"
+        size="lg"
+        disabled={disabled}
+        onClick={onAction}
+        className="w-full"
+      >
+        {actionLabel}
+      </Button>
+    </footer>
   );
 }

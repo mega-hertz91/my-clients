@@ -28,6 +28,7 @@ async function changeBookingStatus(
   if (!result.data) return { success: false, error: 'Запись не найдена' };
 
   updateTag('requests-list');
+  updateTag('public-booking-slots');
   revalidatePath('/admin/schedule');
 
   return { success: true, data: result.data };

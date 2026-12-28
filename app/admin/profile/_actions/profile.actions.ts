@@ -82,6 +82,7 @@ export const updateProfileAction: ServerAction<UpdateProfileInput> = async (
 
   revalidatePath('/admin/profile');
   updateTag('public-booking-master');
+  updateTag('public-booking-slots');
 
   return {
     timestamp,

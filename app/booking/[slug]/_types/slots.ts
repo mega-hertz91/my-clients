@@ -177,28 +177,35 @@ export function computeAvailableSlots(params: {
 export function formatBookingSummary(
   dateIso: string | null,
   startMinutes: number | null,
-  locationTitle?: string
+  locationTitle?: string,
+  durationMinutes?: number
 ): string | null {
   if (!dateIso || startMinutes === null) return null;
-  const hh = String(Math.floor(startMinutes / 60)).padStart(2, '0');
-  const mm = String(startMinutes % 60).padStart(2, '0');
+  const fmt = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const timePart =
+    durationMinutes && durationMinutes > 0
+      ? `${fmt(startMinutes)}–${fmt(Math.min(1440, startMinutes + durationMinutes))}`
+      : fmt(startMinutes);
   const datePart = format(parseISO(dateIso), 'd MMMM', { locale: ru });
-  return locationTitle ? `${datePart}, ${hh}:${mm} · ${locationTitle}` : `${datePart}, ${hh}:${mm}`;
+  return locationTitle ? `${datePart}, ${timePart} · ${locationTitle}` : `${datePart}, ${timePart}`;
 }
 
 export function calcSelectedServicesTotals(
-  services: ReadonlyArray<{ id: string; price: number; durationMinutes: number }>,
+  services: ReadonlyArray<{ id: string; title: string; price: number; durationMinutes: number }>,
   selectedIds: readonly string[]
-): { count: number; totalPrice: number; totalDurationMinutes: number } {
+): { count: number; totalPrice: number; totalDurationMinutes: number; titles: string } {
   const set = new Set(selectedIds);
   let count = 0;
   let totalPrice = 0;
   let totalDurationMinutes = 0;
+  const names: string[] = [];
   for (const s of services) {
     if (!set.has(s.id)) continue;
     count += 1;
     totalPrice += s.price;
     totalDurationMinutes += s.durationMinutes;
+    names.push(s.title);
   }
-  return { count, totalPrice, totalDurationMinutes };
+  return { count, totalPrice, totalDurationMinutes, titles: names.join(', ') };
 }
