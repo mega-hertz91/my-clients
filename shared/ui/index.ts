@@ -8,5 +8,7 @@ export { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 export { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './alert-dialog'
 export { Badge } from './badge'
 export { Skeleton } from './skeleton'
+export { Switch } from './switch'
+export { Textarea } from './textarea'
 export { Toaster } from './sonner'
 export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'

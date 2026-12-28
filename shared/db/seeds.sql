@@ -19,11 +19,13 @@ BEGIN
         '+79990001122',
         'alexey-smirnov',
         '[
-            {"day": 1, "isWorking": true, "startMinutes": 540, "endMinutes": 1080},
-            {"day": 2, "isWorking": true, "startMinutes": 540, "endMinutes": 1080},
-            {"day": 3, "isWorking": true, "startMinutes": 540, "endMinutes": 1080},
-            {"day": 4, "isWorking": true, "startMinutes": 540, "endMinutes": 1080},
-            {"day": 5, "isWorking": true, "startMinutes": 540, "endMinutes": 1020}
+            {"dayOfWeek": 1, "isWorking": true, "startMinutes": 540, "endMinutes": 1080, "breakStartMinutes": 780, "breakEndMinutes": 840},
+            {"dayOfWeek": 2, "isWorking": true, "startMinutes": 540, "endMinutes": 1080, "breakStartMinutes": 780, "breakEndMinutes": 840},
+            {"dayOfWeek": 3, "isWorking": true, "startMinutes": 540, "endMinutes": 1080, "breakStartMinutes": 780, "breakEndMinutes": 840},
+            {"dayOfWeek": 4, "isWorking": true, "startMinutes": 540, "endMinutes": 1080, "breakStartMinutes": 780, "breakEndMinutes": 840},
+            {"dayOfWeek": 5, "isWorking": true, "startMinutes": 540, "endMinutes": 1020, "breakStartMinutes": 780, "breakEndMinutes": 840},
+            {"dayOfWeek": 6, "isWorking": false, "startMinutes": 600, "endMinutes": 960, "breakStartMinutes": null, "breakEndMinutes": null},
+            {"dayOfWeek": 7, "isWorking": false, "startMinutes": 600, "endMinutes": 960, "breakStartMinutes": null, "breakEndMinutes": null}
         ]'::jsonb
     ) ON CONFLICT (id) DO NOTHING;
 
@@ -119,4 +121,12 @@ BEGIN
     ANALYZE locations;
     ANALYZE services;
     ANALYZE bookings;
+
+    -- 5. Примеры отгулов (перекрытий базового графика)
+    INSERT INTO time_offs (user_id, start_date, end_date, is_full_day, start_minutes, end_minutes, reason)
+    VALUES
+        (v_user_id, CURRENT_DATE + 3, CURRENT_DATE + 3, FALSE, 720, 960, 'Посещение врача'),
+        (v_user_id, CURRENT_DATE + 10, CURRENT_DATE + 12, TRUE, NULL, NULL, 'Короткий отпуск');
+
+    ANALYZE time_offs;
 END $$;

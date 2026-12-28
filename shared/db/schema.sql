@@ -120,3 +120,34 @@ CREATE TRIGGER trg_bookings_updated_at
     BEFORE UPDATE ON bookings
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
+
+-- ============================================================================
+-- 5. ОТГУЛЫ / ИСКЛЮЧЕНИЯ ГРАФИКА (Перекрывают базовое расписание и обеды)
+-- ============================================================================
+CREATE TABLE time_offs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    is_full_day BOOLEAN NOT NULL DEFAULT TRUE,
+    -- Используется только когда is_full_day = FALSE (один день, минуты от полуночи)
+    start_minutes INTEGER CHECK (start_minutes BETWEEN 0 AND 1439),
+    end_minutes INTEGER CHECK (end_minutes BETWEEN 1 AND 1440),
+    reason VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_time_offs_date_range CHECK (end_date >= start_date),
+    CONSTRAINT chk_time_offs_time_mode CHECK (
+        (is_full_day = TRUE AND start_minutes IS NULL AND end_minutes IS NULL)
+        OR (
+            is_full_day = FALSE
+            AND start_date = end_date
+            AND start_minutes IS NOT NULL
+            AND end_minutes IS NOT NULL
+            AND end_minutes > start_minutes
+        )
+    )
+);
+
+CREATE INDEX idx_time_offs_user_dates
+    ON time_offs (user_id, start_date, end_date);
