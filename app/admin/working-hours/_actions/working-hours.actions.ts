@@ -22,6 +22,77 @@ export interface WorkingHoursPageData {
 }
 
 /**
+ * Загрузка базового недельного расписания текущего пользователя.
+ */
+export async function getWeeklyScheduleAction(): Promise<
+  ActionResult<UserSchedule[]>
+> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return { success: false, error: 'Необходимо авторизоваться' };
+  }
+
+  try {
+    const userRows = await sql<UserScheduleRow[]>`
+      SELECT schedule
+      FROM users
+      WHERE id = ${user.id}
+      LIMIT 1
+    `;
+
+    return {
+      success: true,
+      data: normalizeWeeklySchedule(userRows[0]?.schedule),
+    };
+  } catch (error) {
+    console.error('getWeeklyScheduleAction error:', error);
+    return {
+      success: false,
+      error: 'Не удалось загрузить график работы',
+    };
+  }
+}
+
+/**
+ * Загрузка списка отгулов текущего пользователя.
+ */
+export async function getTimeOffsAction(): Promise<ActionResult<TimeOff[]>> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return { success: false, error: 'Необходимо авторизоваться' };
+  }
+
+  try {
+    const timeOffRows = await sql<TimeOff[]>`
+      SELECT
+        id,
+        user_id,
+        start_date,
+        end_date,
+        is_full_day,
+        start_minutes,
+        end_minutes,
+        reason,
+        created_at
+      FROM time_offs
+      WHERE user_id = ${user.id}
+      ORDER BY start_date ASC, start_minutes ASC NULLS FIRST, created_at DESC
+    `;
+
+    return {
+      success: true,
+      data: timeOffRows,
+    };
+  } catch (error) {
+    console.error('getTimeOffsAction error:', error);
+    return {
+      success: false,
+      error: 'Не удалось загрузить список отгулов',
+    };
+  }
+}
+
+/**
  * Загрузка базового недельного расписания и отгулов текущего пользователя.
  */
 export async function getWorkingHoursAction(): Promise<
@@ -188,7 +259,7 @@ export async function createTimeOffAction(
         created_at
     `;
 
-    revalidatePath('/admin/working-hours');
+    revalidatePath('/admin/working-hours/time-offs');
 
     return {
       success: true,
@@ -234,7 +305,7 @@ export async function deleteTimeOffAction(
       return { success: false, error: 'Отгул не найден' };
     }
 
-    revalidatePath('/admin/working-hours');
+    revalidatePath('/admin/working-hours/time-offs');
 
     return {
       success: true,

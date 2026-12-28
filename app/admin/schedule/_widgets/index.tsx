@@ -1,64 +1,18 @@
-import type { Session } from "next-auth";
-import { cacheTag } from "next/cache";
-import { flattenError } from "zod";
-
-import { bookingListSchema } from "@/shared/types";
-import { sql } from "@/shared/db";
-import { requireUser } from "@/shared/lib/session";
-
-import { Alert, AlertTitle, AlertDescription } from "@/shared/ui/alert";
-
-import { ScheduleList } from "../_components/";
+import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
+import { getScheduleDaysAction } from '../_actions/schedule.actions';
+import { ScheduleBoardWidget } from './schedule-board.widget';
 
 export const ScheduleListWidget = async () => {
-  const user = await requireUser();
+  const result = await getScheduleDaysAction({ cursorDate: null, limit: 7 });
 
-  return <CachedScheduleListWidget user={user} />;
-};
-
-export const CachedScheduleListWidget = async ({ user }: { user: Session["user"] }) => {
-  "use cache";
-  cacheTag("schedule-list");
-
-  let dataRows: Record<string, unknown>[] = [];
-
-  try {
-    dataRows = await sql`
-        SELECT *
-        FROM bookings
-        WHERE user_id_snapshot=${user.id} AND status = 'confirmed'
-        ORDER BY created_at
-        DESC LIMIT 30`;
-
-  } catch {
+  if (!result.success) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Ошибка при получении данных</AlertTitle>
-        <AlertDescription>
-          Произошла ошибка при получении данных о заявках. Пожалуйста,
-          попробуйте позже.
-        </AlertDescription>
+        <AlertTitle>Ошибка при получении расписания</AlertTitle>
+        <AlertDescription>{result.error}</AlertDescription>
       </Alert>
     );
   }
 
-  const { success, data, error } = bookingListSchema.safeParse(dataRows);
-
-  if (!success) {
-    const errors = flattenError(error)
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Ошибка валидации данных</AlertTitle>
-        <AlertDescription>
-          {errors.fieldErrors && Object.entries(errors.fieldErrors).map(([field, messages]) => (
-            <div key={field}>
-              <strong>{field}:</strong> {messages?.join(", ")}
-            </div>
-          ))}
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  return <ScheduleList items={data} />;
+  return <ScheduleBoardWidget initialPage={result.data} />;
 };

@@ -19,6 +19,7 @@ const refreshThreshold = 64
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const sectionKey = pathname.split('/').slice(0, 3).join('/')
   const contentRef = useRef<HTMLDivElement>(null)
   const [pullDistance, setPullDistance] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
@@ -100,7 +101,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {refreshing ? 'Обновление...' : pullDistance >= refreshThreshold ? 'Отпустите для обновления' : 'Потяните вниз для обновления'}
           </div>
         )}
-        <div key={pathname} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200">
+        <div key={sectionKey} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
           {children}
         </div>
       </div>

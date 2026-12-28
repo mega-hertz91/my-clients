@@ -54,6 +54,14 @@ export const Header = ({
  * @param param0
  * @returns
  */
-export const ContentWrapper = ({ children }: { children: React.ReactNode }) => (
-  <div className="px-4 py-6">{children}</div>
+export const ContentWrapper = ({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <div className={className ? `px-4 py-6 ${className}` : "px-4 py-6"}>
+    {children}
+  </div>
 );

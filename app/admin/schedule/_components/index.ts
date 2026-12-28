@@ -1,4 +1,5 @@
 export * from './schedule-list'
-export * from './day-group'
+export * from './compact-booking-row'
+export * from './booking-quick-view'
 export * from './empty-schedule'
 export * from './booking-card'

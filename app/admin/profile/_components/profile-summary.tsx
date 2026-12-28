@@ -3,11 +3,10 @@
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { Badge } from '@/shared/ui';
-import { ROLE_LABELS, type ProfileData } from '../_types';
+import { ROLE_LABELS, type Profile } from '../_types';
 
 interface ProfileSummaryProps {
-  profile: ProfileData;
-  avatarPreviewUrl?: string;
+  profile: Profile;
 }
 
 function getInitials(fullName: string): string {
@@ -17,11 +16,11 @@ function getInitials(fullName: string): string {
   return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
 }
 
-export function ProfileSummary({ profile, avatarPreviewUrl }: ProfileSummaryProps) {
+export function ProfileSummary({ profile }: ProfileSummaryProps) {
   const createdLabel = format(new Date(profile.createdAt), 'd MMM yyyy', {
     locale: ru,
   });
-  const avatarSrc = avatarPreviewUrl?.trim() || profile.avatarUrl || '';
+  const avatarSrc = profile.avatarUrl ?? '';
 
   return (
     <div className="flex items-center gap-3.5 rounded-lg border border-border bg-card p-3.5">

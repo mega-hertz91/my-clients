@@ -5,6 +5,7 @@ import { Skeleton } from '@/shared/ui';
 
 import { BookingStatusFilterWidget, RequestsListWidget } from './_widgets/';
 import { ContentWrapper, Header } from '../_components/';
+
 const title = 'Заявки';
 const description = 'Входящие онлайн-заявки клиентов с фильтрацией и подтверждением';
 
@@ -13,16 +14,19 @@ export const metadata: Metadata = {
   description,
 };
 
-export default async function RequestsPage({ searchParams }: { searchParams: Promise<Record<string, string | null>> }) {
+export default async function RequestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | null>>;
+}) {
   return (
     <main className="min-h-full">
-      <Suspense>
-        <Header title={title}>
-          <div className="py-4">
-            <BookingStatusFilterWidget searchParams={searchParams} />
-          </div>
-        </Header>
-      </Suspense>
+      <Header title={title}>
+        <Suspense fallback={<Skeleton className="mt-3 h-10 w-full rounded-lg" />}>
+          <BookingStatusFilterWidget />
+        </Suspense>
+      </Header>
+
       <ContentWrapper>
         <Suspense
           fallback={

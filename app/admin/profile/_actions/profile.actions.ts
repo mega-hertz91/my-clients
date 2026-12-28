@@ -1,10 +1,16 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { flattenError } from 'zod';
 import { sql } from '@/shared/db';
 import { getCurrentUser } from '@/shared/lib/session';
-import type { ActionResult } from '@/shared/types';
-import { updateProfileSchema, type ProfileData } from '../_types';
+import type { ActionResult, ServerAction } from '@/shared/types';
+import {
+  profileSchema,
+  updateProfileSchema,
+  type Profile,
+  type UpdateProfileInput,
+} from '../_types';
 
 function getUniqueViolationError(error: unknown): {
   field: 'username' | 'email' | 'slug' | null;
@@ -38,14 +44,14 @@ function getUniqueViolationError(error: unknown): {
 /**
  * Загрузка всех полей профиля текущего пользователя кроме расписания и password_hash.
  */
-export async function getProfileAction(): Promise<ActionResult<ProfileData>> {
+export async function getProfileAction(): Promise<ActionResult<Profile>> {
   const user = await getCurrentUser();
   if (!user?.id) {
     return { success: false, error: 'Необходимо авторизоваться' };
   }
 
   try {
-    const rows = await sql<ProfileData[]>`
+    const rows = await sql<Record<string, unknown>[]>`
       SELECT
         id,
         role,
@@ -69,9 +75,15 @@ export async function getProfileAction(): Promise<ActionResult<ProfileData>> {
       return { success: false, error: 'Профиль не найден' };
     }
 
+    const parsed = profileSchema.safeParse(rows[0]);
+    if (!parsed.success) {
+      console.error('getProfileAction parse error:', parsed.error);
+      return { success: false, error: 'Некорректные данные профиля в базе' };
+    }
+
     return {
       success: true,
-      data: rows[0],
+      data: parsed.data,
     };
   } catch (error) {
     console.error('getProfileAction error:', error);
@@ -85,27 +97,56 @@ export async function getProfileAction(): Promise<ActionResult<ProfileData>> {
 /**
  * Обновление редактируемых полей профиля текущего пользователя (без расписания).
  */
-export async function updateProfileAction(
-  input: unknown
-): Promise<ActionResult<ProfileData>> {
+export const updateProfileAction: ServerAction<UpdateProfileInput> = async (
+  _prevState,
+  formData
+) => {
+  const timestamp = Date.now();
   const user = await getCurrentUser();
+
   if (!user?.id) {
-    return { success: false, error: 'Необходимо авторизоваться' };
+    return {
+      timestamp,
+      success: false,
+      message: 'Необходимо авторизоваться',
+    };
   }
 
-  const parsed = updateProfileSchema.safeParse(input);
+  const rawValues = Object.fromEntries(formData.entries());
+  const parsed = updateProfileSchema.safeParse(rawValues);
+
+  const getString = (key: string) => {
+    const val = rawValues[key];
+    return typeof val === 'string' ? val : undefined;
+  };
+
   if (!parsed.success) {
+    const slotStep = getString('slotStepMinutes');
+    const buffer = getString('bufferMinutes');
+
     return {
+      timestamp,
       success: false,
-      error: parsed.error.issues[0]?.message ?? 'Проверьте заполнение полей',
-      fieldErrors: parsed.error.flatten().fieldErrors,
+      message: parsed.error.issues[0]?.message ?? 'Проверьте заполнение полей',
+      fieldErrors: flattenError(parsed.error).fieldErrors,
+      values: {
+        fullName: getString('fullName'),
+        username: getString('username'),
+        email: getString('email'),
+        phone: getString('phone'),
+        slug: getString('slug'),
+        avatarUrl: getString('avatarUrl'),
+        bio: getString('bio'),
+        slotStepMinutes: slotStep ? Number(slotStep) : undefined,
+        bufferMinutes: buffer !== undefined && buffer !== '' ? Number(buffer) : undefined,
+      },
     };
   }
 
   const data = parsed.data;
 
   try {
-    const rows = await sql<ProfileData[]>`
+    const rows = await sql<Record<string, unknown>[]>`
       UPDATE users
       SET
         full_name = ${data.fullName},
@@ -135,31 +176,61 @@ export async function updateProfileAction(
     `;
 
     if (rows.length === 0) {
-      return { success: false, error: 'Профиль не найден' };
+      return {
+        timestamp,
+        success: false,
+        message: 'Профиль не найден',
+      };
+    }
+
+    const parsedRow = profileSchema.safeParse(rows[0]);
+    if (!parsedRow.success) {
+      console.error('updateProfileAction parse error:', parsedRow.error);
+      return {
+        timestamp,
+        success: false,
+        message: 'Некорректные данные профиля после сохранения',
+      };
     }
 
     revalidatePath('/admin/profile');
 
     return {
+      timestamp,
       success: true,
-      data: rows[0],
+      message: 'Профиль обновлён',
+      data: {
+        fullName: parsedRow.data.fullName,
+        username: parsedRow.data.username ?? data.username,
+        email: parsedRow.data.email,
+        phone: parsedRow.data.phone,
+        slug: parsedRow.data.slug,
+        avatarUrl: parsedRow.data.avatarUrl,
+        bio: parsedRow.data.bio,
+        slotStepMinutes: parsedRow.data.slotStepMinutes,
+        bufferMinutes: parsedRow.data.bufferMinutes,
+      },
     };
   } catch (error) {
     const uniqueError = getUniqueViolationError(error);
     if (uniqueError) {
       return {
+        timestamp,
         success: false,
-        error: uniqueError.message,
+        message: uniqueError.message,
         fieldErrors: uniqueError.field
           ? { [uniqueError.field]: [uniqueError.message] }
           : undefined,
+        values: data,
       };
     }
 
     console.error('updateProfileAction error:', error);
     return {
+      timestamp,
       success: false,
-      error: 'Не удалось сохранить изменения профиля',
+      message: 'Не удалось сохранить изменения профиля',
+      values: data,
     };
   }
-}
+};

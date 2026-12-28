@@ -2,19 +2,16 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Alert, AlertDescription, AlertTitle, Skeleton } from '@/shared/ui';
 
-import { ContentWrapper, Header } from '../_components';
-import { getWorkingHoursAction } from './_actions';
-import { TimeOffsWidget, WeeklyScheduleWidget } from './_widgets';
-
-const title = 'График работы';
+import { getWeeklyScheduleAction } from './_actions';
+import { WeeklyScheduleWidget } from './_widgets';
 
 export const metadata: Metadata = {
-  title,
-  description: 'Базовое недельное расписание и отгулы мастера',
+  title: 'График работы',
+  description: 'Базовое недельное расписание мастера',
 };
 
-async function WorkingHoursContent() {
-  const result = await getWorkingHoursAction();
+async function WeeklyScheduleContent() {
+  const result = await getWeeklyScheduleAction();
 
   if (!result.success) {
     return (
@@ -25,35 +22,22 @@ async function WorkingHoursContent() {
     );
   }
 
-  return (
-    <div className="space-y-8">
-      <WeeklyScheduleWidget initialSchedule={result.data.schedule} />
-      <TimeOffsWidget initialTimeOffs={result.data.timeOffs} />
-    </div>
-  );
+  return <WeeklyScheduleWidget initialSchedule={result.data} />;
 }
 
 export default function WorkingHoursPage() {
   return (
-    <main className="min-h-full">
-      <Suspense>
-        <Header title={title} />
-      </Suspense>
-
-      <ContentWrapper>
-        <Suspense
-          fallback={
-            <div className="space-y-4" role="status">
-              <Skeleton className="h-8 w-56" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
-          }
-        >
-          <WorkingHoursContent />
-        </Suspense>
-      </ContentWrapper>
-    </main>
+    <Suspense
+      fallback={
+        <div className="space-y-3" role="status">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      }
+    >
+      <WeeklyScheduleContent />
+    </Suspense>
   );
 }

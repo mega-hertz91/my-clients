@@ -1,106 +1,144 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { Calendar, Loader2, Plus } from 'lucide-react';
+import { GroupedVirtuoso } from 'react-virtuoso';
 
-import type { Booking } from '@/shared/types/entity/booking.type';
-import { Button } from '@/shared/ui';
-import { rejectBooking } from '../../_actions';
-import { DayGroup } from '../_components/day-group';
-import { EmptySchedule } from '../_components/empty-schedule';
-import type { DayGroup as DayGroupType } from '../_types/schedule.types';
+import { Badge, Button } from '@/shared/ui';
+import type {
+  ScheduleBooking,
+  ScheduleDayGroup,
+} from '../_types/schedule.types';
+import { CompactBookingRow } from './compact-booking-row';
+import { EmptySchedule } from './empty-schedule';
 
 interface ScheduleListProps {
-  items: Booking[];
+  groups: ScheduleDayGroup[];
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
+  onView: (booking: ScheduleBooking) => void;
+  onEdit: (booking: ScheduleBooking) => void;
+  onCancel: (id: string) => void;
 }
 
-const emptySubscribe = () => () => {};
-const getClientToday = () => format(new Date(), 'yyyy-MM-dd');
-const getServerToday = () => null;
+function formatDayHeading(date: string): string {
+  try {
+    return format(parseISO(date), 'EEEE, d MMMM yyyy', { locale: ru });
+  } catch {
+    return date;
+  }
+}
 
-export function ScheduleList({ items }: ScheduleListProps) {
-  const [bookings, setBookings] = useState<Booking[]>(items);
-  const today = useSyncExternalStore(emptySubscribe, getClientToday, getServerToday);
+function formatCountLabel(count: number): string {
+  if (count === 1) return '1 запись';
+  if (count >= 2 && count <= 4) return `${count} записи`;
+  return `${count} записей`;
+}
 
-  // Группировка подтвержденных записей по дням
-  const dayGroups = useMemo<DayGroupType[]>(() => {
-    const confirmed = bookings.filter((b) => b.status === 'confirmed');
-    const map = new Map<string, Booking[]>();
+export function ScheduleList({
+  groups,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
+  onView,
+  onEdit,
+  onCancel,
+}: ScheduleListProps) {
+  const { groupCounts, flatBookings } = useMemo(() => {
+    const counts: number[] = [];
+    const flat: ScheduleBooking[] = [];
 
-    for (const booking of confirmed) {
-      const existing = map.get(booking.bookingDate) ?? [];
-      existing.push(booking);
-      map.set(booking.bookingDate, existing);
-    }
-
-    const sortedDates = Array.from(map.keys()).sort();
-
-    return sortedDates.map((date) => {
-      const parsedDate = parseISO(date);
-      const items = (map.get(date) ?? []).sort((a, b) => a.startMinutes - b.startMinutes);
-
-      return {
-        date,
-        dateLabel: format(parsedDate, 'd MMMM yyyy', { locale: ru }),
-        weekdayLabel: format(parsedDate, 'EEEE', { locale: ru }),
-        isToday: Boolean(today && date === today),
-        bookings: items,
-      };
-    });
-  }, [bookings, today]);
-
-  async function handleCancel(id: string) {
-    try {
-      const booking = await rejectBooking(id);
-      if (!booking) {
-        toast.error('Ошибка при отмене записи');
-        return;
+    for (const group of groups) {
+      counts.push(group.bookings.length);
+      for (const booking of group.bookings) {
+        flat.push(booking);
       }
-
-      setBookings((prev) => prev.filter((b) => b.id !== id));
-      toast.success('Запись успешно отменена');
-    } catch {
-      toast.error('Произошла непредвиденная ошибка при отмене');
     }
-  }
 
-  function handleEdit(booking: Booking) {
-    toast.info(`Редактирование записи ${booking.bookingCode} (демо-режим)`);
-  }
+    return { groupCounts: counts, flatBookings: flat };
+  }, [groups]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-medium text-muted-foreground">
-            Всего записей: {dayGroups.reduce((acc, g) => acc + g.bookings.length, 0)}
-          </h2>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-        >
+        <p className="text-xs font-medium text-muted-foreground">
+          Загружено дней: {groups.length} · записей: {flatBookings.length}
+        </p>
+        <Button variant="outline" size="sm" className="gap-1.5">
           <Plus className="size-4" />
           <span>Быстрая запись</span>
         </Button>
       </div>
 
-      {dayGroups.length === 0 ? (
+      {groups.length === 0 ? (
         <EmptySchedule />
       ) : (
-        <div className="space-y-6">
-          {dayGroups.map((group) => (
-            <DayGroup
-              key={group.date}
-              group={group}
-              onEdit={handleEdit}
-              onCancel={handleCancel}
-            />
-          ))}
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <GroupedVirtuoso
+            useWindowScroll
+            groupCounts={groupCounts}
+            overscan={200}
+            endReached={onLoadMore}
+            groupContent={(index) => {
+              const group = groups[index];
+              if (!group) return null;
+
+              return (
+                <div className="flex items-center justify-between border-b border-border bg-muted/90 px-3 py-2 backdrop-blur">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Calendar
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-xs font-semibold text-foreground capitalize">
+                      {formatDayHeading(group.date)}
+                    </span>
+                    {group.isToday && (
+                      <Badge variant="default" className="text-[10px]">
+                        Сегодня
+                      </Badge>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                    {formatCountLabel(group.totalCount)}
+                  </span>
+                </div>
+              );
+            }}
+            itemContent={(index) => {
+              const booking = flatBookings[index];
+              if (!booking) return null;
+
+              return (
+                <CompactBookingRow
+                  booking={booking}
+                  onView={onView}
+                  onEdit={onEdit}
+                  onCancel={onCancel}
+                />
+              );
+            }}
+            components={{
+              Footer: () =>
+                isLoadingMore ? (
+                  <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Загрузка следующих дней…</span>
+                  </div>
+                ) : hasMore ? (
+                  <div className="py-3 text-center text-xs text-muted-foreground">
+                    Прокрутите ниже, чтобы загрузить ещё
+                  </div>
+                ) : (
+                  <div className="py-3 text-center text-xs text-muted-foreground">
+                    Все подтверждённые записи загружены
+                  </div>
+                ),
+            }}
+          />
         </div>
       )}
     </div>

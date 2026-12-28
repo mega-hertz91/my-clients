@@ -6,12 +6,15 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
+  Drawer,
+  DrawerBody,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
   Field,
   FieldError,
   FieldLabel,
@@ -102,157 +105,182 @@ export function TimeOffsWidget({ initialTimeOffs }: TimeOffsWidgetProps) {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">
-            Отгулы и исключения
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Отпуск, личные дела или частичное отсутствие — перекрывают рабочие часы и обед.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Отпуск или частичное отсутствие перекрывают рабочие часы и обед.
+        </p>
 
-        <Dialog
+        <Drawer
           open={open}
           onOpenChange={(nextOpen) => {
             setOpen(nextOpen);
             if (!nextOpen) resetForm();
           }}
         >
-          <DialogTrigger
+          <DrawerTrigger
             render={
-              <Button type="button" variant="outline" size="sm">
-                <Plus className="mr-1.5 h-4 w-4" />
+              <Button type="button" variant="outline" size="sm" className="shrink-0">
+                <Plus className="mr-1.5 size-4" />
                 Добавить отгул
               </Button>
             }
           />
-          <DialogContent className="sm:max-w-md">
-            <DialogTitle>Новый отгул</DialogTitle>
-            <DialogDescription>
-              Укажите дату или интервал отсутствия. Выбранное время будет недоступно для записи.
-            </DialogDescription>
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Новый отгул</DrawerTitle>
+              <DrawerDescription>
+                Укажите дату или интервал отсутствия. Выбранное время будет закрыто для записи.
+              </DrawerDescription>
+            </DrawerHeader>
 
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isFullDay ? 'default' : 'outline'}
-                  onClick={() => setIsFullDay(true)}
-                >
-                  Весь день / период
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={!isFullDay ? 'default' : 'outline'}
-                  onClick={() => setIsFullDay(false)}
-                >
-                  Часть дня
-                </Button>
-              </div>
+            <form
+              id="create-timeoff-form"
+              onSubmit={handleCreate}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <DrawerBody className="space-y-4">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsFullDay(true)}
+                    className={
+                      isFullDay
+                        ? 'rounded-md bg-background py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors'
+                        : 'rounded-md py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground'
+                    }
+                  >
+                    Весь день / период
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsFullDay(false)}
+                    className={
+                      !isFullDay
+                        ? 'rounded-md bg-background py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors'
+                        : 'rounded-md py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground'
+                    }
+                  >
+                    Часть дня
+                  </button>
+                </div>
 
-              <div className={isFullDay ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
+                <div className={isFullDay ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
+                  <Field>
+                    <FieldLabel htmlFor="timeoff-start-date">
+                      {isFullDay ? 'Дата начала' : 'Дата'}
+                    </FieldLabel>
+                    <Input
+                      id="timeoff-start-date"
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setStartDate(next);
+                        if (endDate < next) setEndDate(next);
+                      }}
+                      required
+                    />
+                    {fieldErrors.startDate && (
+                      <FieldError>{fieldErrors.startDate[0]}</FieldError>
+                    )}
+                  </Field>
+
+                  {isFullDay && (
+                    <Field>
+                      <FieldLabel htmlFor="timeoff-end-date">Дата окончания</FieldLabel>
+                      <Input
+                        id="timeoff-end-date"
+                        type="date"
+                        value={endDate}
+                        min={startDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        required
+                      />
+                      {fieldErrors.endDate && (
+                        <FieldError>{fieldErrors.endDate[0]}</FieldError>
+                      )}
+                    </Field>
+                  )}
+                </div>
+
+                {!isFullDay && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field>
+                      <FieldLabel htmlFor="timeoff-start-time">С</FieldLabel>
+                      <Input
+                        id="timeoff-start-time"
+                        type="time"
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                        className="h-9 w-full min-w-0 appearance-none px-2 py-0 text-center text-sm tabular-nums [&::-webkit-date-and-time-value]:text-center"
+                        required
+                      />
+                      {fieldErrors.startMinutes && (
+                        <FieldError>{fieldErrors.startMinutes[0]}</FieldError>
+                      )}
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="timeoff-end-time">До</FieldLabel>
+                      <Input
+                        id="timeoff-end-time"
+                        type="time"
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                        className="h-9 w-full min-w-0 appearance-none px-2 py-0 text-center text-sm tabular-nums [&::-webkit-date-and-time-value]:text-center"
+                        required
+                      />
+                      {fieldErrors.endMinutes && (
+                        <FieldError>{fieldErrors.endMinutes[0]}</FieldError>
+                      )}
+                    </Field>
+                  </div>
+                )}
+
                 <Field>
-                  <FieldLabel htmlFor="timeoff-start-date">
-                    {isFullDay ? 'Дата начала' : 'Дата'}
+                  <FieldLabel htmlFor="timeoff-reason">
+                    Причина (необязательно)
                   </FieldLabel>
                   <Input
-                    id="timeoff-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setStartDate(next);
-                      if (endDate < next) setEndDate(next);
-                    }}
-                    required
+                    id="timeoff-reason"
+                    type="text"
+                    maxLength={255}
+                    placeholder="Например, отпуск или визит к врачу"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
                   />
-                  {fieldErrors.startDate && (
-                    <FieldError>{fieldErrors.startDate[0]}</FieldError>
+                  {fieldErrors.reason && (
+                    <FieldError>{fieldErrors.reason[0]}</FieldError>
                   )}
                 </Field>
+              </DrawerBody>
 
-                {isFullDay && (
-                  <Field>
-                    <FieldLabel htmlFor="timeoff-end-date">Дата окончания</FieldLabel>
-                    <Input
-                      id="timeoff-end-date"
-                      type="date"
-                      value={endDate}
-                      min={startDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      required
-                    />
-                    {fieldErrors.endDate && (
-                      <FieldError>{fieldErrors.endDate[0]}</FieldError>
-                    )}
-                  </Field>
-                )}
-              </div>
-
-              {!isFullDay && (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field>
-                    <FieldLabel htmlFor="timeoff-start-time">С</FieldLabel>
-                    <Input
-                      id="timeoff-start-time"
-                      type="time"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      required
-                    />
-                    {fieldErrors.startMinutes && (
-                      <FieldError>{fieldErrors.startMinutes[0]}</FieldError>
-                    )}
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="timeoff-end-time">До</FieldLabel>
-                    <Input
-                      id="timeoff-end-time"
-                      type="time"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      required
-                    />
-                    {fieldErrors.endMinutes && (
-                      <FieldError>{fieldErrors.endMinutes[0]}</FieldError>
-                    )}
-                  </Field>
-                </div>
-              )}
-
-              <Field>
-                <FieldLabel htmlFor="timeoff-reason">Причина (необязательно)</FieldLabel>
-                <Input
-                  id="timeoff-reason"
-                  type="text"
-                  maxLength={255}
-                  placeholder="Например, отпуск или визит к врачу"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-                {fieldErrors.reason && (
-                  <FieldError>{fieldErrors.reason[0]}</FieldError>
-                )}
-              </Field>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <DialogClose
+              <DrawerFooter className="grid grid-cols-2 gap-2">
+                <DrawerClose
                   render={
-                    <Button type="button" variant="outline" disabled={isCreating}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      disabled={isCreating}
+                      className="w-full"
+                    >
                       Отмена
                     </Button>
                   }
                 />
-                <Button type="submit" variant="default" disabled={isCreating}>
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="lg"
+                  disabled={isCreating}
+                  className="w-full"
+                >
                   {isCreating ? 'Сохранение…' : 'Сохранить'}
                 </Button>
-              </div>
+              </DrawerFooter>
             </form>
-          </DialogContent>
-        </Dialog>
+          </DrawerContent>
+        </Drawer>
       </div>
 
       <TimeOffList
