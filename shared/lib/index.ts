@@ -1,3 +1,5 @@
 export * from './utils'
 export * from './session'
 export * from './schedule'
+export * from './slots'
+export * from './weekday-colors'

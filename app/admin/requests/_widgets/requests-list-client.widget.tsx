@@ -1,9 +1,12 @@
 'use client';
 
+import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { ConfirmActionDialog } from '@/shared/components/confirm-action-dialog';
+import { formatMinutesToTime } from '@/shared/lib/utils';
 import type { Booking } from '@/shared/types';
 import { confirmBooking, rejectBooking } from '../../_actions';
-import { RequestsList } from '../_components';
+import { RequestDrawer, RequestsList } from '../_components';
 
 interface RequestsListClientWidgetProps {
   items: Booking[];
@@ -12,39 +15,68 @@ interface RequestsListClientWidgetProps {
 export function RequestsListClientWidget({
   items,
 }: RequestsListClientWidgetProps) {
-  async function handleApprove(id: string) {
-    try {
-      const result = await confirmBooking(id);
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [confirmRejectBooking, setConfirmRejectBooking] = useState<Booking | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function handleApprove(booking: Booking) {
+    startTransition(async () => {
+      const result = await confirmBooking(booking.id);
       if (!result.success) {
         toast.error(result.error);
         return;
       }
-
+      setSelectedBooking(null);
       toast.success(`Заявка ${result.data.bookingCode} подтверждена`);
-    } catch {
-      toast.error('Произошла ошибка при подтверждении заявки');
-    }
+    });
   }
 
-  async function handleReject(id: string) {
-    try {
-      const result = await rejectBooking(id);
+  function handleConfirmReject() {
+    if (!confirmRejectBooking) return;
+    const target = confirmRejectBooking;
+    startTransition(async () => {
+      const result = await rejectBooking(target.id);
       if (!result.success) {
         toast.error(result.error);
         return;
       }
-
+      if (selectedBooking?.id === target.id) setSelectedBooking(null);
+      setConfirmRejectBooking(null);
       toast.success(`Заявка ${result.data.bookingCode} отклонена`);
-    } catch {
-      toast.error('Произошла ошибка при отклонении заявки');
-    }
+    });
   }
 
   return (
-    <RequestsList
-      items={items}
-      onApprove={handleApprove}
-      onReject={handleReject}
-    />
+    <>
+      <RequestsList
+        items={items}
+        onSelect={setSelectedBooking}
+        onRequestReject={setConfirmRejectBooking}
+      />
+
+      <RequestDrawer
+        booking={selectedBooking}
+        isPending={isPending}
+        onClose={() => setSelectedBooking(null)}
+        onApprove={handleApprove}
+        onRequestReject={setConfirmRejectBooking}
+      />
+
+      <ConfirmActionDialog
+        open={confirmRejectBooking !== null}
+        title="Отклонить заявку?"
+        description={
+          confirmRejectBooking
+            ? `${confirmRejectBooking.clientName} · ${confirmRejectBooking.bookingDate} в ${formatMinutesToTime(confirmRejectBooking.startMinutes)}.`
+            : ''
+        }
+        confirmLabel="Отклонить"
+        isPending={isPending}
+        onOpenChange={(open) => {
+          if (!open) setConfirmRejectBooking(null);
+        }}
+        onConfirm={handleConfirmReject}
+      />
+    </>
   );
 }

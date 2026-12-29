@@ -3,10 +3,19 @@
 import { useState, useTransition } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { ConfirmActionDialog } from '@/shared/components/confirm-action-dialog';
 import { Button } from '@/shared/ui';
 import type { Location } from '@/shared/types';
-import { createLocationAction, deleteLocationAction, updateLocationAction } from '../_actions';
-import { LocationDrawer, LocationList, type LocationFormValues } from '../_components';
+import {
+  createLocationAction,
+  deleteLocationAction,
+  updateLocationAction,
+} from '../_actions';
+import {
+  LocationDrawer,
+  LocationList,
+  type LocationFormValues,
+} from '../_components';
 
 interface ProfileLocationsWidgetProps {
   initialLocations: Location[];
@@ -20,6 +29,7 @@ export function ProfileLocationsWidget({ initialLocations }: ProfileLocationsWid
   const [items, setItems] = useState<Location[]>(initialLocations);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Location | null>(null);
   const [values, setValues] = useState<LocationFormValues>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -70,47 +80,42 @@ export function ProfileLocationsWidget({ initialLocations }: ProfileLocationsWid
     });
   };
 
-  const handleToggleActive = async (loc: Location) => {
-    setPendingId(loc.id);
-    const result = await updateLocationAction({
-      id: loc.id, title: loc.title, address: loc.address,
-      description: loc.description, timezone: loc.timezone, isActive: !loc.isActive,
-    });
-    setPendingId(null);
-    if (!result.success) { toast.error(result.error); return; }
-    setItems((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
-    toast.success(result.data.isActive ? 'Локация активирована' : 'Локация скрыта');
-  };
-
-  const handleDelete = async (id: string) => {
+  const handleConfirmDelete = async () => {
+    if (!confirmDelete) return;
+    const id = confirmDelete.id;
     setPendingId(id);
     const result = await deleteLocationAction({ id });
     setPendingId(null);
-    if (!result.success) { toast.error(result.error); return; }
+
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+
     setItems((prev) => prev.filter((item) => item.id !== id));
+    setConfirmDelete(null);
     toast.success('Локация удалена');
   };
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Локации приёма</h2>
-          <p className="text-xs text-muted-foreground">Адреса и часовые пояса, доступные клиентам при записи.</p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={openCreate}>
-          <Plus className="mr-1.5 size-4" />
-          Добавить
-        </Button>
-      </div>
+    <section className="flex flex-1 flex-col gap-4">
+      <p className="text-xs text-muted-foreground">
+        Нажмите на локацию для редактирования · свайп вправо для удаления.
+      </p>
 
       <LocationList
         items={items}
         pendingId={pendingId}
         onEdit={openEdit}
-        onToggleActive={handleToggleActive}
-        onDelete={handleDelete}
+        onRequestDelete={setConfirmDelete}
       />
+
+      <div className="mt-auto pt-2">
+        <Button type="button" variant="default" size="lg" className="w-full gap-1.5" onClick={openCreate}>
+          <Plus className="size-4" />
+          <span>Добавить локацию</span>
+        </Button>
+      </div>
 
       <LocationDrawer
         open={open}
@@ -121,6 +126,20 @@ export function ProfileLocationsWidget({ initialLocations }: ProfileLocationsWid
         onOpenChange={setOpen}
         onValuesChange={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmActionDialog
+        open={confirmDelete !== null}
+        title="Удалить локацию?"
+        description={
+          confirmDelete
+            ? `Локация «${confirmDelete.title}» будет удалена. Существующие записи сохранят снимок адреса.`
+            : ''
+        }
+        confirmLabel="Удалить"
+        isPending={pendingId !== null}
+        onOpenChange={(next) => { if (!next) setConfirmDelete(null); }}
+        onConfirm={handleConfirmDelete}
       />
     </section>
   );

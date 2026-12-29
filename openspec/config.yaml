@@ -33,7 +33,8 @@ context: |
   - Валидация Zod v4: использовать flattenError (или shared/lib/utils getFieldErrors), запрещён устаревший error.flatten()
   - Для обработки дискриминированных объединений (outcomes транзакций, статусов) предпочитать исчерпывающий switch/case вместо цепочек if
   - Next.js 16 cacheComponents: не делать await params/searchParams в верхнеуровневом page.tsx вне <Suspense>; публичные и справочные чтения кэшировать через 'use cache' + cacheTag с инвалидацией updateTag
-  - Семантические токены shadcn/ui (без хардкода цветов и палитровых классов Tailwind)
+  - Семантические токены shadcn/ui (без хардкода цветов и палитровых классов Tailwind), поддержка светлой/тёмной темы (next-themes) и семантических цветов дней недели (--day-1..7 через getWeekdayColorClasses)
+  - Паттерн списков админки: минималистичные карточки в SwipeableRow (без DropdownMenu), тап → свайпаемый Drawer, свайп вправо → отмена/удаление через ConfirmActionDialog (AlertDialog); фильтры/подменю хедера через HeaderTabs (скрывается при ≤1 пункте); главные кнопки «Добавить»/«Сохранить» внизу секции с mt-auto
   - Уведомления через sonner вызываются только в _widgets/
   - В SQL запрещён sql.unsafe() и SELECT *; параметры только через теговый шаблон sql`...`
   - Новые мутации MUST работать с PostgreSQL (не использовать legacy shared/db/mock-data.ts)

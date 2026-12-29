@@ -9,8 +9,6 @@ import {
   UUIDSchema,
 } from '@/shared/types';
 
-export const BOOKING_HORIZON_DAYS = 30;
-
 export const publicMasterSchema = userSchema
   .pick({
     id: true,

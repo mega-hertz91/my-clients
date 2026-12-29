@@ -1,99 +1,60 @@
 # Profile Specification
 
 ## Purpose
-Определяет просмотр и редактирование личных данных мастера/администратора и параметров генерации слотов записи (`slot_step_minutes`, `buffer_minutes`) на странице `/admin/profile`.
+Определяет просмотр и редактирование личных данных мастера/администратора, выбор темы оформления, параметры генерации слотов (`slot_step_minutes`, `buffer_minutes`) и управление локациями в разделе настроек `/admin/profile` и `/admin/profile/locations`.
 
 ## Requirements
 
+### Requirement: Разделение настроек профиля на вкладки «Профиль» и «Локации»
+Система SHALL предоставлять общий layout `app/admin/profile/layout.tsx` с заголовком «Настройки» и навигацией `ProfileNav` на базе `HeaderTabs` из двух вкладок: «Профиль» (`/admin/profile`) и «Локации» (`/admin/profile/locations`), с активным выделением `bg-primary text-primary-foreground`.
+
+#### Scenario: Переключение между профилем и локациями
+- **WHEN** авторизованный пользователь находится на `/admin/profile` и нажимает вкладку «Локации»
+- **THEN** открывается маршрут `/admin/profile/locations` с сохранением общего заголовка и активным выделением вкладки «Локации»
+
 ### Requirement: Загрузка профиля текущего пользователя
-Система SHALL загружать профиль авторизованного пользователя через `getProfileAction` из таблицы `users` с явным перечнем безопасных колонок (исключая `password_hash` и `schedule`) и валидировать полученную строку через `profileSchema`.
+Система SHALL загружать профиль авторизованного пользователя через `getProfileAction` из репозитория `getUserById` (исключая `password_hash` и `schedule`) и валидировать полученную строку через `userProfileSchema`.
 
 #### Scenario: Успешная загрузка страницы профиля
 - **WHEN** авторизованный пользователь открывает `/admin/profile`
 - **THEN** серверный компонент вызывает `getProfileAction`, получает валидированный объект `Profile`
-- **AND** отображает сводку `ProfileSummary` и форму редактирования `ProfileFormWidget` с текущими значениями
+- **AND** отображает сводку `ProfileSummary` (со ссылкой на `/booking/[slug]`), выбор темы `ThemeSelector` и форму редактирования `ProfileFormWidget`
 
 #### Scenario: Попытка загрузки профиля без авторизации
 - **WHEN** `getProfileAction` вызывается при отсутствии текущей сессии
 - **THEN** экшен SHALL вернуть `{ success: false, error: 'Необходимо авторизоваться' }`
-- **AND** страница отображает компонент `Alert` с вариантом `destructive`
 
-#### Scenario: Профиль отсутствует в БД или не проходит валидацию схемы
-- **WHEN** запись пользователя по `id` не найдена либо данные из БД не соответствуют `profileSchema`
-- **THEN** `getProfileAction` SHALL вернуть `{ success: false, error: ... }` без выброса необработанного исключения
+### Requirement: Выбор темы оформления в настройках профиля
+Система SHALL предоставлять на странице `/admin/profile` компактный переключатель темы оформления («Светлая», «Тёмная», «Системная»), синхронизированный с `next-themes`, а кнопка «Сохранить профиль» (`mt-auto`) SHALL отображаться ТОЛЬКО после внесения изменений в поля формы.
+
+#### Scenario: Смена темы в профиле
+- **WHEN** пользователь выбирает тему «Тёмная», «Светлая» или «Системная» в настройках профиля
+- **THEN** тема всего приложения немедленно переключается и сохраняется в локальном хранилище браузера
 
 ### Requirement: Редактирование и сохранение профиля
 Система SHALL позволять авторизованному пользователю обновлять редактируемые поля профиля (`fullName`, `username`, `email`, `phone`, `slug`, `avatarUrl`, `bio`, `slotStepMinutes`, `bufferMinutes`) через `updateProfileAction` с валидацией по `updateProfileSchema`.
 
 #### Scenario: Успешное обновление профиля
 - **WHEN** авторизованный пользователь отправляет валидные данные формы профиля
-- **THEN** `updateProfileAction` обновляет запись текущего пользователя (`WHERE id = user.id`), валидирует возвращённую строку по `profileSchema` и вызывает `revalidatePath('/admin/profile')`
+- **THEN** `updateProfileAction` обновляет запись текущего пользователя через `updateUserProfile`, инвалидирует `/admin/profile`, `public-booking-master` и `public-booking-slots`
 - **AND** `ProfileFormWidget` обновляет локальное состояние сводки `ProfileSummary` и показывает уведомление `toast.success`
-
-#### Scenario: Валидация ограничений полей профиля
-- **WHEN** пользователь отправляет форму с некорректными полями (например, `fullName` < 2 символов, `username` с недопустимыми символами, невалидный `email`, `slug` вне `[a-z0-9-]`, `avatarUrl` без `http://`/`https://`, `slotStepMinutes` вне 5..120, `bufferMinutes` вне 0..60)
-- **THEN** `updateProfileAction` SHALL вернуть `success: false`, `fieldErrors` по каждому ошибочному полю и сохранённые `values`
-- **AND** `ProfileFormWidget` показывает уведомление `toast.error`
-
-### Requirement: Управление локациями мастера в профиле
-Система SHALL позволять авторизованному пользователю на странице `/admin/profile` просматривать список своих локаций (`locations`), создавать новые локации, редактировать существующие (название, адрес, описание, IANA часовой пояс, флаг активности `isActive`) и удалять свои локации через Server Actions в `app/admin/profile/_actions/location.actions.ts`.
-
-#### Scenario: Загрузка списка локаций текущего пользователя
-- **WHEN** авторизованный пользователь открывает `/admin/profile`
-- **THEN** `getLocationsAction` загружает локации из таблицы `locations` для `WHERE user_id = user.id` (отсортированные по `created_at ASC`), валидирует строки через `locationSchema` и передаёт их в `ProfileLocationsWidget`
-
-#### Scenario: Создание новой локации
-- **WHEN** пользователь заполняет форму новой локации (`title` 2–100 символов, `address` 5–255 символов, необязательное `description` до 1000 символов, IANA `timezone`, `isActive`) и отправляет её
-- **THEN** `createLocationAction` валидирует ввод по `createLocationSchema`, вставляет запись в `locations` с `user_id = user.id`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: Location }`
-- **AND** `ProfileLocationsWidget` добавляет локацию в список, закрывает `Drawer` и показывает `toast.success`
-
-#### Scenario: Редактирование и переключение активности своей локации
-- **WHEN** пользователь выбирает «Редактировать» или «Скрыть»/«Активировать» в компактном меню `DropdownMenu` карточки локации и сохраняет изменения
-- **THEN** `updateLocationAction` валидирует данные по `updateLocationSchema`, обновляет запись для `WHERE id = $1 AND user_id = $2`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: Location }`
-- **AND** виджет обновляет список и показывает `toast.success`
-
-#### Scenario: Удаление своей локации
-- **WHEN** пользователь выбирает «Удалить» в меню `DropdownMenu` карточки локации
-- **THEN** `deleteLocationAction` выполняет `DELETE FROM locations WHERE id = $1 AND user_id = $2 RETURNING id`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: { id } }`
-- **AND** виджет удаляет локацию из списка и показывает `toast.success`
-
-#### Scenario: Валидация полей или попытка изменить чужую локацию
-- **WHEN** переданы невалидные поля локации либо `id`, не принадлежащий текущему пользователю
-- **THEN** соответствующий экшен SHALL вернуть `{ success: false, error, fieldErrors? }` без изменения чужих данных
-- **AND** виджет отображает `FieldError` (при ошибках полей) и `toast.error` с текстом первой ошибки
-
-#### Scenario: Нормализация опциональных и строковых полей
-- **WHEN** пользователь сохраняет пустые значения для `phone`, `avatarUrl` или `bio`, либо вводит `email`/`slug` в верхнем регистре с пробелами по краям
-- **THEN** `updateProfileSchema` преобразует пустые опциональные строки в `null`, а `email` и `slug` — к нижнему регистру без крайних пробелов
 
 #### Scenario: Конфликт уникальности `username`, `email` или `slug`
 - **WHEN** PostgreSQL возвращает ошибку уникального ограничения (`code = '23505'`) для `username`, `email` или `slug`
-- **THEN** `updateProfileAction` SHALL вернуть `success: false` с понятным сообщением и соответствующим ключом в `fieldErrors` (`username`, `email` или `slug`), не перезаписывая введённые пользователем значения
-- **AND** `ProfileFormWidget` показывает уведомление `toast.error`
+- **THEN** `updateProfileAction` SHALL вернуть `success: false` с понятным сообщением и соответствующим ключом в `fieldErrors`
 
 ### Requirement: Управление локациями мастера в профиле
-Система SHALL позволять авторизованному пользователю на странице `/admin/profile` просматривать список своих локаций (`locations`), создавать новые локации, редактировать существующие (название, адрес, описание, IANA часовой пояс, флаг активности `isActive`) и удалять свои локации через Server Actions в `app/admin/profile/_actions/location.actions.ts`.
+Система SHALL отображать локации на маршруте `/admin/profile/locations` минималистичными карточками `LocationList` без `DropdownMenu` внутри `SwipeableRow`: тап по карточке открывает свайпаемый `LocationDrawer` для просмотра, редактирования и переключения активности (`Switch`), свайп вправо показывает кнопку «Удалить» с обязательным подтверждением в `ConfirmActionDialog` (`AlertDialog`), а кнопка «Добавить локацию» SHALL располагаться внизу секции с `mt-auto`.
 
-#### Scenario: Загрузка списка локаций текущего пользователя
-- **WHEN** авторизованный пользователь открывает `/admin/profile`
-- **THEN** `getLocationsAction` загружает локации из таблицы `locations` для `WHERE user_id = user.id` (отсортированные по `created_at ASC`), валидирует строки через `locationSchema` и передаёт их в `ProfileLocationsWidget`
+#### Scenario: Редактирование и переключение активности локации через `LocationDrawer`
+- **WHEN** пользователь нажимает на карточку локации в `/admin/profile/locations`
+- **THEN** открывается `LocationDrawer` с заполненными полями локации и переключателем `isActive`
+- **AND** после сохранения вызывается `updateLocationAction`, инвалидируются `/admin/profile`, `/admin/profile/locations`, `public-booking-master` и `public-booking-slots` и показывается `toast.success`
 
-#### Scenario: Создание новой локации
-- **WHEN** пользователь заполняет форму новой локации (`title` 2–100 символов, `address` 5–255 символов, необязательное `description` до 1000 символов, IANA `timezone`, `isActive`) и отправляет её
-- **THEN** `createLocationAction` валидирует ввод по `createLocationSchema`, вставляет запись в `locations` с `user_id = user.id`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: Location }`
-- **AND** `ProfileLocationsWidget` добавляет локацию в список, закрывает `Drawer` и показывает `toast.success`
+#### Scenario: Удаление локации через свайп вправо с подтверждением в `AlertDialog`
+- **WHEN** пользователь свайпает вправо по карточке локации, нажимает «Удалить» и подтверждает в `ConfirmActionDialog`
+- **THEN** вызывается `deleteLocationAction`, локация удаляется из списка и показывается `toast.success`
 
-#### Scenario: Редактирование и переключение активности своей локации
-- **WHEN** пользователь выбирает «Редактировать» или «Скрыть»/«Активировать» в компактном меню `DropdownMenu` карточки локации и сохраняет изменения
-- **THEN** `updateLocationAction` валидирует данные по `updateLocationSchema`, обновляет запись для `WHERE id = $1 AND user_id = $2`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: Location }`
-- **AND** виджет обновляет список и показывает `toast.success`
-
-#### Scenario: Удаление своей локации
-- **WHEN** пользователь выбирает «Удалить» в меню `DropdownMenu` карточки локации
-- **THEN** `deleteLocationAction` выполняет `DELETE FROM locations WHERE id = $1 AND user_id = $2 RETURNING id`, вызывает `revalidatePath('/admin/profile')` и возвращает `{ success: true, data: { id } }`
-- **AND** виджет удаляет локацию из списка и показывает `toast.success`
-
-#### Scenario: Валидация полей или попытка изменить чужую локацию
-- **WHEN** переданы невалидные поля локации либо `id`, не принадлежащий текущему пользователю
-- **THEN** соответствующий экшен SHALL вернуть `{ success: false, error, fieldErrors? }` без изменения чужих данных
-- **AND** виджет отображает `FieldError` (при ошибках полей) и `toast.error`
+#### Scenario: Создание новой локации и пустое состояние
+- **WHEN** пользователь открывает `/admin/profile/locations` (в том числе при отсутствии локаций) и нажимает нижнюю кнопку «Добавить локацию» (`mt-auto`)
+- **THEN** открывается `LocationDrawer`; при валидных данных `createLocationAction` сохраняет локацию и показывает `toast.success`; при ошибках отображаются `FieldError` и `toast.error`

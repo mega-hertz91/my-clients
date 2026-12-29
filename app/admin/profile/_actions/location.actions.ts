@@ -47,6 +47,7 @@ export async function createLocationAction(
   if (!result.success) return result;
 
   revalidatePath('/admin/profile');
+  revalidatePath('/admin/profile/locations');
   updateTag('public-booking-master');
   updateTag('public-booking-slots');
   return result;
@@ -73,6 +74,7 @@ export async function updateLocationAction(
   if (!result.success) return result;
 
   revalidatePath('/admin/profile');
+  revalidatePath('/admin/profile/locations');
   updateTag('public-booking-master');
   updateTag('public-booking-slots');
   return result;
@@ -99,6 +101,7 @@ export async function deleteLocationAction(
   if (!result.success) return result;
 
   revalidatePath('/admin/profile');
+  revalidatePath('/admin/profile/locations');
   updateTag('public-booking-master');
   updateTag('public-booking-slots');
   return result;

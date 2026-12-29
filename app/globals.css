@@ -39,6 +39,20 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-day-1: var(--day-1);
+  --color-day-2: var(--day-2);
+  --color-day-3: var(--day-3);
+  --color-day-4: var(--day-4);
+  --color-day-5: var(--day-5);
+  --color-day-6: var(--day-6);
+  --color-day-7: var(--day-7);
+  --color-day-1-bg: var(--day-1-bg);
+  --color-day-2-bg: var(--day-2-bg);
+  --color-day-3-bg: var(--day-3-bg);
+  --color-day-4-bg: var(--day-4-bg);
+  --color-day-5-bg: var(--day-5-bg);
+  --color-day-6-bg: var(--day-6-bg);
+  --color-day-7-bg: var(--day-7-bg);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -81,6 +95,21 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Семантические цвета дней недели (1=Пн .. 7=Вс) */
+  --day-1: oklch(0.52 0.17 255);
+  --day-1-bg: oklch(0.94 0.04 255);
+  --day-2: oklch(0.52 0.15 190);
+  --day-2-bg: oklch(0.94 0.04 190);
+  --day-3: oklch(0.52 0.16 150);
+  --day-3-bg: oklch(0.94 0.04 150);
+  --day-4: oklch(0.55 0.16 70);
+  --day-4-bg: oklch(0.95 0.05 70);
+  --day-5: oklch(0.53 0.18 300);
+  --day-5-bg: oklch(0.94 0.04 300);
+  --day-6: oklch(0.55 0.18 35);
+  --day-6-bg: oklch(0.94 0.04 35);
+  --day-7: oklch(0.54 0.19 15);
+  --day-7-bg: oklch(0.94 0.04 15);
 }
 
 .dark {
@@ -115,6 +144,21 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  /* Семантические цвета дней недели для тёмной темы */
+  --day-1: oklch(0.76 0.14 255);
+  --day-1-bg: oklch(0.28 0.06 255);
+  --day-2: oklch(0.76 0.13 190);
+  --day-2-bg: oklch(0.28 0.06 190);
+  --day-3: oklch(0.76 0.14 150);
+  --day-3-bg: oklch(0.28 0.06 150);
+  --day-4: oklch(0.79 0.14 70);
+  --day-4-bg: oklch(0.29 0.06 70);
+  --day-5: oklch(0.76 0.15 300);
+  --day-5-bg: oklch(0.28 0.06 300);
+  --day-6: oklch(0.78 0.15 35);
+  --day-6-bg: oklch(0.29 0.06 35);
+  --day-7: oklch(0.76 0.16 15);
+  --day-7-bg: oklch(0.29 0.06 15);
 }
 
 @layer base {
@@ -126,5 +170,11 @@
   }
   html {
     @apply font-sans;
+    font-size: 17px;
+  }
+  @media (min-width: 640px) {
+    html {
+      font-size: 16px;
+    }
   }
 }

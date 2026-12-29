@@ -1,16 +1,14 @@
 'use client';
 
-import { useMemo } from 'react';
-import { format, parseISO } from 'date-fns';
+import { useEffect, useMemo, useRef } from 'react';
+import { format, getISODay, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { Calendar, Loader2, Plus } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { GroupedVirtuoso } from 'react-virtuoso';
-
-import { Badge, Button } from '@/shared/ui';
-import type {
-  ScheduleBooking,
-  ScheduleDayGroup,
-} from '../_types/schedule.types';
+import { cn } from '@/shared/lib/utils';
+import { getWeekdayColorClasses } from '@/shared/lib/weekday-colors';
+import { Badge } from '@/shared/ui';
+import type { ScheduleBooking, ScheduleDayGroup } from '../_types/schedule.types';
 import { CompactBookingRow } from './compact-booking-row';
 import { EmptySchedule } from './empty-schedule';
 
@@ -20,15 +18,19 @@ interface ScheduleListProps {
   isLoadingMore: boolean;
   onLoadMore: () => void;
   onView: (booking: ScheduleBooking) => void;
-  onEdit: (booking: ScheduleBooking) => void;
-  onCancel: (id: string) => void;
+  onRequestCancel: (booking: ScheduleBooking) => void;
 }
 
-function formatDayHeading(date: string): string {
+function formatDayMeta(date: string) {
   try {
-    return format(parseISO(date), 'EEEE, d MMMM yyyy', { locale: ru });
+    const parsed = parseISO(date);
+    return {
+      dayOfWeek: getISODay(parsed),
+      weekdayShort: format(parsed, 'EEEEEE', { locale: ru }),
+      label: format(parsed, 'd MMMM, EEEE', { locale: ru }),
+    };
   } catch {
-    return date;
+    return { dayOfWeek: 1, weekdayShort: '?', label: date };
   }
 }
 
@@ -39,108 +41,103 @@ function formatCountLabel(count: number): string {
 }
 
 export function ScheduleList({
-  groups,
-  hasMore,
-  isLoadingMore,
-  onLoadMore,
-  onView,
-  onEdit,
-  onCancel,
+  groups, hasMore, isLoadingMore, onLoadMore, onView, onRequestCancel,
 }: ScheduleListProps) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const hasScrolledRef = useRef(false);
+
   const { groupCounts, flatBookings } = useMemo(() => {
     const counts: number[] = [];
     const flat: ScheduleBooking[] = [];
-
     for (const group of groups) {
       counts.push(group.bookings.length);
-      for (const booking of group.bookings) {
-        flat.push(booking);
-      }
+      for (const booking of group.bookings) flat.push(booking);
     }
-
     return { groupCounts: counts, flatBookings: flat };
   }, [groups]);
 
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!hasMore || isLoadingMore || !el) return;
+
+    const onScroll = () => {
+      if (window.scrollY <= 0) return;
+      hasScrolledRef.current = true;
+      if (el.getBoundingClientRect().top <= window.innerHeight + 180) onLoadMore();
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (entry?.isIntersecting && hasScrolledRef.current) onLoadMore(); },
+      { rootMargin: '180px 0px' }
+    );
+    window.addEventListener('scroll', onScroll, { passive: true });
+    observer.observe(el);
+    return () => { window.removeEventListener('scroll', onScroll); observer.disconnect(); };
+  }, [hasMore, isLoadingMore, onLoadMore]);
+
+  if (groups.length === 0) {
+    return <EmptySchedule />;
+  }
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-muted-foreground">
-          Загружено дней: {groups.length} · записей: {flatBookings.length}
-        </p>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <Plus className="size-4" />
-          <span>Быстрая запись</span>
-        </Button>
+    <section className="flex flex-1 flex-col gap-3">
+      <p className="text-xs font-medium text-muted-foreground">
+        Дней: {groups.length} · записей: {flatBookings.length} · свайп вправо для отмены
+      </p>
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <GroupedVirtuoso
+          useWindowScroll
+          groupCounts={groupCounts}
+          overscan={200}
+          groupContent={(index) => {
+            const group = groups[index];
+            if (!group) return null;
+            const meta = formatDayMeta(group.date);
+            const color = getWeekdayColorClasses(meta.dayOfWeek);
+
+            return (
+              <div className="flex items-center justify-between border-b border-border bg-muted/90 px-3 py-2 backdrop-blur">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className={cn('rounded-md px-1.5 py-0.5 text-xs font-semibold uppercase', color.badge)}>
+                    {meta.weekdayShort}
+                  </span>
+                  <span className="truncate text-xs font-semibold text-foreground">
+                    {meta.label}
+                  </span>
+                  {group.isToday && <Badge variant="default" className="text-xs">Сегодня</Badge>}
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {formatCountLabel(group.totalCount)}
+                </span>
+              </div>
+            );
+          }}
+          itemContent={(index) => {
+            const booking = flatBookings[index];
+            if (!booking) return null;
+            return (
+              <CompactBookingRow
+                booking={booking}
+                onView={onView}
+                onRequestCancel={onRequestCancel}
+              />
+            );
+          }}
+        />
       </div>
 
-      {groups.length === 0 ? (
-        <EmptySchedule />
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <GroupedVirtuoso
-            useWindowScroll
-            groupCounts={groupCounts}
-            overscan={200}
-            endReached={onLoadMore}
-            groupContent={(index) => {
-              const group = groups[index];
-              if (!group) return null;
-
-              return (
-                <div className="flex items-center justify-between border-b border-border bg-muted/90 px-3 py-2 backdrop-blur">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Calendar
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-xs font-semibold text-foreground capitalize">
-                      {formatDayHeading(group.date)}
-                    </span>
-                    {group.isToday && (
-                      <Badge variant="default" className="text-[10px]">
-                        Сегодня
-                      </Badge>
-                    )}
-                  </div>
-                  <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-                    {formatCountLabel(group.totalCount)}
-                  </span>
-                </div>
-              );
-            }}
-            itemContent={(index) => {
-              const booking = flatBookings[index];
-              if (!booking) return null;
-
-              return (
-                <CompactBookingRow
-                  booking={booking}
-                  onView={onView}
-                  onEdit={onEdit}
-                  onCancel={onCancel}
-                />
-              );
-            }}
-            components={{
-              Footer: () =>
-                isLoadingMore ? (
-                  <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" />
-                    <span>Загрузка следующих дней…</span>
-                  </div>
-                ) : hasMore ? (
-                  <div className="py-3 text-center text-xs text-muted-foreground">
-                    Прокрутите ниже, чтобы загрузить ещё
-                  </div>
-                ) : (
-                  <div className="py-3 text-center text-xs text-muted-foreground">
-                    Все подтверждённые записи загружены
-                  </div>
-                ),
-            }}
-          />
-        </div>
-      )}
-    </div>
+      <div ref={sentinelRef} className="py-3 text-center text-xs text-muted-foreground">
+        {isLoadingMore ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin" />
+            <span>Загрузка следующих дней…</span>
+          </span>
+        ) : hasMore ? (
+          <span>Прокрутите вниз для загрузки следующих дней</span>
+        ) : (
+          <span>Все подтверждённые записи загружены</span>
+        )}
+      </div>
+    </section>
   );
 }

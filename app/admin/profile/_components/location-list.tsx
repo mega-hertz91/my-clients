@@ -1,34 +1,26 @@
 'use client';
 
-import { Globe, MapPin, MoreHorizontal } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/shared/ui';
+import { ChevronRight, Globe, MapPin } from 'lucide-react';
+import { SwipeableRow } from '@/shared/components/swipeable-row';
+import { Badge } from '@/shared/ui';
 import type { Location } from '@/shared/types';
 
 interface LocationListProps {
   items: Location[];
   pendingId: string | null;
   onEdit: (location: Location) => void;
-  onToggleActive: (location: Location) => void;
-  onDelete: (id: string) => void;
+  onRequestDelete: (location: Location) => void;
 }
 
 export function LocationList({
   items,
   pendingId,
   onEdit,
-  onToggleActive,
-  onDelete,
+  onRequestDelete,
 }: LocationListProps) {
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center">
         <p className="text-sm font-medium text-foreground">Локации не добавлены</p>
         <p className="mt-1 text-xs text-muted-foreground">
           Добавьте адрес приёма, чтобы клиенты могли записаться онлайн.
@@ -38,71 +30,40 @@ export function LocationList({
   }
 
   return (
-    <div className="space-y-3">
-      {items.map((loc) => {
-        const isBusy = pendingId === loc.id;
-        return (
-          <article
-            key={loc.id}
-            className="rounded-lg border border-border bg-card p-3.5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="truncate text-sm font-semibold text-foreground">
-                    {loc.title}
-                  </h3>
-                  <Badge variant={loc.isActive ? 'secondary' : 'outline'}>
-                    {loc.isActive ? 'Активна' : 'Скрыта'}
-                  </Badge>
-                </div>
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{loc.address}</span>
-                </p>
-                {loc.description && (
-                  <p className="text-xs text-muted-foreground">{loc.description}</p>
-                )}
-                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <Globe className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{loc.timezone}</span>
-                </p>
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      {items.map((loc) => (
+        <SwipeableRow
+          key={loc.id}
+          actionLabel="Удалить"
+          actionIcon="delete"
+          disabled={pendingId === loc.id}
+          onTap={() => onEdit(loc)}
+          onSwipeAction={() => onRequestDelete(loc)}
+          className="border-b border-border last:border-b-0"
+        >
+          <div className="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-muted/40">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="truncate text-sm font-semibold text-foreground">
+                  {loc.title}
+                </h3>
+                <Badge variant={loc.isActive ? 'secondary' : 'outline'}>
+                  {loc.isActive ? 'Активна' : 'Скрыта'}
+                </Badge>
               </div>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={isBusy}
-                      aria-label={`Действия для локации ${loc.title}`}
-                    />
-                  }
-                >
-                  <MoreHorizontal className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onEdit(loc)}>
-                    Редактировать
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onToggleActive(loc)}>
-                    {loc.isActive ? 'Скрыть локацию' : 'Активировать'}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => onDelete(loc.id)}
-                  >
-                    Удалить
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{loc.address}</span>
+              </p>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Globe className="size-3 shrink-0" aria-hidden="true" />
+                <span>{loc.timezone}</span>
+              </p>
             </div>
-          </article>
-        );
-      })}
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+          </div>
+        </SwipeableRow>
+      ))}
     </div>
   );
 }

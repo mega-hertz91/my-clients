@@ -1,14 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { cn } from '@/shared/lib/utils';
-import { Badge } from '@/shared/ui';
 import {
   bookingStatusSchema,
   type BookingStatus,
   type BookingStatusCount,
 } from '@/shared/types';
+import { HeaderTabs } from '../../_components';
 
 interface RequestStatusFilterProps {
   items: BookingStatusCount;
@@ -28,39 +26,16 @@ export const BookingStatusFilter = ({ items }: RequestStatusFilterProps) => {
   const currentStatus: BookingStatus = parsed.success ? parsed.data : 'pending';
 
   return (
-    <nav
-      aria-label="Фильтр заявок по статусу"
-      className="mt-3 grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
-    >
-      {items.map((item) => {
-        const isActive = currentStatus === item.status;
-
-        return (
-          <Link
-            key={item.status}
-            href={`?status=${item.status}`}
-            scroll={false}
-            aria-current={isActive ? 'page' : undefined}
-            className={cn(
-              'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-              isActive
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <span className="truncate">{STATUS_LABELS[item.status]}</span>
-            <Badge
-              variant="secondary"
-              className={cn(
-                'h-4 min-w-4 shrink-0 border-transparent px-1.5 py-0 text-[11px] tabular-nums',
-                isActive && 'bg-primary-foreground/20 text-primary-foreground'
-              )}
-            >
-              {item.count}
-            </Badge>
-          </Link>
-        );
-      })}
-    </nav>
+    <HeaderTabs
+      ariaLabel="Фильтр заявок по статусу"
+      items={items.map((item) => ({
+        key: item.status,
+        href: `?status=${item.status}`,
+        label: STATUS_LABELS[item.status],
+        badge: item.count,
+        isActive: currentStatus === item.status,
+        scroll: false,
+      }))}
+    />
   );
 };

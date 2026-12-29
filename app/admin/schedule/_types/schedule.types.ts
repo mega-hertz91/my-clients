@@ -3,9 +3,13 @@ import { isoDateSchema, minutesSchema, UUIDSchema } from '@/shared/types/common.
 import {
   scheduleBookingSchema,
   scheduleDayGroupSchema,
+  type Location,
   type ScheduleBooking,
   type ScheduleDayGroup,
-} from '@/shared/types/entity/booking.type';
+  type Service,
+  type TimeOff,
+  type UserSchedule,
+} from '@/shared/types';
 import type { FormSchema } from '@/shared/types/form.type';
 
 export {
@@ -14,6 +18,40 @@ export {
   type ScheduleBooking,
   type ScheduleDayGroup,
 };
+
+export interface QuickBookingContext {
+  schedule: UserSchedule[];
+  locations: Pick<Location, 'id' | 'title' | 'address' | 'timezone'>[];
+  services: Pick<Service, 'id' | 'title' | 'price' | 'durationMinutes'>[];
+  timeOffs: Pick<TimeOff, 'startDate' | 'endDate' | 'isFullDay'>[];
+}
+
+const uniqueQuickServicesSchema = z
+  .array(UUIDSchema)
+  .min(1, 'Выберите хотя бы одну услугу')
+  .refine((ids) => new Set(ids).size === ids.length, 'Услуги не должны дублироваться');
+
+export const adminAvailableSlotsInputSchema = z.object({
+  locationId: UUIDSchema,
+  serviceIds: uniqueQuickServicesSchema,
+  bookingDate: isoDateSchema,
+});
+
+export const createQuickBookingSchema = adminAvailableSlotsInputSchema.extend({
+  startMinutes: minutesSchema,
+  clientName: z.string().trim().min(2, 'Укажите имя клиента').max(100),
+  clientPhone: z.string().trim().min(6, 'Укажите корректный телефон').max(25),
+  clientComment: z
+    .string()
+    .trim()
+    .max(500)
+    .transform((v) => (v.length > 0 ? v : null))
+    .nullable()
+    .optional()
+    .default(null),
+});
+
+export type CreateQuickBookingInput = z.infer<typeof createQuickBookingSchema>;
 
 export const createBookingActionSchema = z.object({
   clientName: z.string().min(2, 'Имя должно содержать не менее 2 символов').max(100),
@@ -49,7 +87,7 @@ export type CancelBookingActionInput = z.infer<typeof cancelBookingActionSchema>
 
 export const getScheduleDaysInputSchema = z.object({
   cursorDate: isoDateSchema.nullable().optional(),
-  limit: z.number().int().min(1).max(30).default(7),
+  limit: z.number().int().min(1).max(30).default(3),
 });
 
 export type GetScheduleDaysInput = z.infer<typeof getScheduleDaysInputSchema>;
@@ -168,7 +206,17 @@ export function upsertBookingInGroups(
 ): ScheduleDayGroup[] {
   const withoutOld = removeBookingFromGroups(groups, updated.id);
   const existingIndex = withoutOld.findIndex((g) => g.date === updated.bookingDate);
-  if (existingIndex === -1) return withoutOld;
+
+  if (existingIndex === -1) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const created: ScheduleDayGroup = {
+      date: updated.bookingDate,
+      isToday: updated.bookingDate === todayIso,
+      totalCount: 1,
+      bookings: [updated],
+    };
+    return [...withoutOld, created].sort((a, b) => a.date.localeCompare(b.date));
+  }
 
   return withoutOld.map((group, idx) => {
     if (idx !== existingIndex) return group;

@@ -211,6 +211,41 @@ export async function getActiveUserForBookingBySlug(
   }
 }
 
+export async function getUserForBookingById(
+  id: string,
+  options: { lock?: boolean } = {},
+  db: DbClient = sql
+): Promise<ActionResult<LockedUserBookingRow | null>> {
+  try {
+    const rows = options.lock
+      ? await db<Record<string, unknown>[]>`
+          SELECT id, full_name, schedule, slot_step_minutes, buffer_minutes
+          FROM users
+          WHERE id = ${id}
+          FOR UPDATE
+        `
+      : await db<Record<string, unknown>[]>`
+          SELECT id, full_name, schedule, slot_step_minutes, buffer_minutes
+          FROM users
+          WHERE id = ${id}
+          LIMIT 1
+        `;
+
+    if (rows.length === 0) return { success: true, data: null };
+
+    const parsed = lockedUserBookingRowSchema.safeParse(rows[0]);
+    if (!parsed.success) {
+      console.error('getUserForBookingById parse error:', parsed.error);
+      return { success: false, error: 'Некорректные данные пользователя в базе' };
+    }
+
+    return { success: true, data: parsed.data };
+  } catch (error) {
+    console.error('getUserForBookingById error:', error);
+    return { success: false, error: 'Не удалось загрузить данные пользователя' };
+  }
+}
+
 export async function getUserScheduleById(
   id: string,
   db: DbClient = sql

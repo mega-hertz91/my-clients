@@ -1,6 +1,6 @@
 'use client'
 
-import { BarChart3, CalendarDays, ClipboardList, Clock3, UserRound } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Clock3, RefreshCw, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -15,7 +15,7 @@ const links = [
   { href: '/admin/profile', label: 'Настройки', icon: UserRound },
 ]
 
-const refreshThreshold = 64
+const REFRESH_THRESHOLD = 64
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -69,7 +69,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       if (!tracking) return
       tracking = false
       setPullDistance(0)
-      if (distance >= refreshThreshold) {
+      if (distance >= REFRESH_THRESHOLD) {
         setRefreshing(true)
         window.location.reload()
       }
@@ -93,12 +93,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  const progress = Math.min(1, pullDistance / REFRESH_THRESHOLD)
+  const isReady = pullDistance >= REFRESH_THRESHOLD
+
   return (
     <div lang="ru" className="min-h-svh pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <div ref={contentRef}>
         {(pullDistance > 0 || refreshing) && (
-          <div className="flex items-center justify-center py-3 text-sm text-muted-foreground" role="status">
-            {refreshing ? 'Обновление...' : pullDistance >= refreshThreshold ? 'Отпустите для обновления' : 'Потяните вниз для обновления'}
+          <div className="flex items-center justify-center py-3" role="status" aria-label="Обновление страницы">
+            <div className="flex size-9 items-center justify-center rounded-full border border-border bg-card shadow-sm">
+              <RefreshCw
+                className={cn(
+                  'size-4 transition-colors',
+                  refreshing ? 'animate-spin text-primary' : isReady ? 'text-primary' : 'text-muted-foreground'
+                )}
+                style={!refreshing ? { transform: `rotate(${Math.round(progress * 270)}deg)` } : undefined}
+                aria-hidden="true"
+              />
+            </div>
           </div>
         )}
         <div key={sectionKey} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
@@ -106,7 +118,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      <nav aria-label="Разделы приложения" className="fixed bottom-0 rounded-2xl left-1/2 z-10 w-12/12 max-w-xl -translate-x-1/2 bg-background/80 backdrop-blur border border-border/60">
+      <nav aria-label="Разделы приложения" className="fixed bottom-4 left-1/2 z-10 w-11/12 max-w-xl -translate-x-1/2 rounded-2xl border border-border/60 bg-background/85 backdrop-blur">
         <ul className="grid grid-cols-5">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
@@ -116,7 +128,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-16 flex-col items-center justify-center gap-1 py-2 px-1 text-[0.67rem] font-medium transition-colors focus-visible:outline-2 rounded-xl focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+                    'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[0.65rem] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
                     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

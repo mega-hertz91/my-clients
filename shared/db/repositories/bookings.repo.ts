@@ -1,6 +1,5 @@
 import 'server-only';
 import {
-  bookingCodeRowSchema,
   bookingDurationRowSchema,
   bookingIntervalSchema,
   bookingListSchema,
@@ -157,6 +156,7 @@ export async function getConfirmedScheduleDayGroups(
       FROM bookings
       WHERE user_id_snapshot = ${userId}
         AND status = 'confirmed'
+        AND booking_date >= CURRENT_DATE
         AND (${cursorDate}::date IS NULL OR booking_date > ${cursorDate}::date)
       GROUP BY booking_date
       ORDER BY booking_date ASC
@@ -254,7 +254,7 @@ export async function lockBookingDurationById(
 export async function createBooking(
   payload: CreateBookingPayload,
   db: DbClient = sql
-): Promise<ActionResult<{ bookingCode: string }>> {
+): Promise<ActionResult<ScheduleBooking>> {
   try {
     const rows = await db<Record<string, unknown>[]>`
       INSERT INTO bookings (
@@ -275,10 +275,16 @@ export async function createBooking(
         ${payload.clientName}, ${payload.clientPhone},
         ${payload.clientEmail}, ${payload.clientComment}
       )
-      RETURNING booking_code
+      RETURNING
+        id, booking_code, status, booking_date, start_minutes, end_minutes,
+        total_duration_minutes, total_price,
+        user_id_snapshot, user_name_snapshot,
+        location_id_snapshot, location_title_snapshot, location_address_snapshot, location_timezone_snapshot,
+        services_snapshot, client_name, client_phone, client_email, client_comment,
+        created_at, updated_at
     `;
 
-    const parsed = bookingCodeRowSchema.safeParse(rows[0]);
+    const parsed = scheduleBookingSchema.safeParse(rows[0]);
     if (!parsed.success) {
       return { success: false, error: 'Некорректный ответ БД при создании записи' };
     }

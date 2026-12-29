@@ -13,26 +13,24 @@ export const metadata: Metadata = {
 };
 
 export default async function SchedulePage() {
-
   return (
-    <main className="min-h-full">
-      <Suspense>
-        <Header title={title} />
+    <main className="flex min-h-[calc(100svh-5rem-env(safe-area-inset-bottom))] flex-col">
+      <Suspense
+        fallback={
+          <>
+            <Header title={title} />
+            <ContentWrapper className="space-y-4">
+              <div className="space-y-4" role="status">
+                <Skeleton className="h-10 w-48" />
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            </ContentWrapper>
+          </>
+        }
+      >
+        <ScheduleListWidget />
       </Suspense>
-
-      <ContentWrapper>
-        <Suspense
-          fallback={
-            <div className="space-y-4" role="status">
-              <Skeleton className="h-10 w-48" />
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
-            </div>
-          }
-        >
-          <ScheduleListWidget />
-        </Suspense>
-      </ContentWrapper>
     </main>
   );
 }

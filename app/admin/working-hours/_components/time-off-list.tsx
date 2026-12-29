@@ -2,22 +2,17 @@
 
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { CalendarOff, MoreHorizontal, Trash2 } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/shared/ui';
+import { CalendarOff, ChevronRight } from 'lucide-react';
+import { SwipeableRow } from '@/shared/components/swipeable-row';
+import { Badge } from '@/shared/ui';
 import type { TimeOff } from '@/shared/types';
 import { minutesToTimeString } from '../_types';
 
 interface TimeOffListProps {
   items: TimeOff[];
   pendingDeleteId?: string | null;
-  onDelete: (id: string) => void;
+  onSelect: (item: TimeOff) => void;
+  onRequestDelete: (item: TimeOff) => void;
 }
 
 function formatDateLabel(dateStr: string): string {
@@ -31,22 +26,23 @@ function formatDateLabel(dateStr: string): string {
 export function TimeOffList({
   items,
   pendingDeleteId = null,
-  onDelete,
+  onSelect,
+  onRequestDelete,
 }: TimeOffListProps) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/40 p-6 text-center">
-        <CalendarOff className="mb-2 h-8 w-8 text-muted-foreground" />
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center">
+        <CalendarOff className="mb-2 size-8 text-muted-foreground" />
         <p className="text-sm font-medium text-foreground">Отгулов пока нет</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Добавьте отпуск, выходной или временное отсутствие — оно перекроет базовый график и обед.
+          Добавьте отпуск или частичное отсутствие — оно перекроет базовый график.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       {items.map((item) => {
         const isRange = item.startDate !== item.endDate;
         const dateText = isRange
@@ -54,54 +50,34 @@ export function TimeOffList({
           : formatDateLabel(item.startDate);
         const timeText =
           !item.isFullDay && item.startMinutes !== null && item.endMinutes !== null
-            ? `${minutesToTimeString(item.startMinutes)} — ${minutesToTimeString(item.endMinutes)}`
+            ? `${minutesToTimeString(item.startMinutes)}–${minutesToTimeString(item.endMinutes)}`
             : null;
-        const isDeleting = pendingDeleteId === item.id;
 
         return (
-          <div
+          <SwipeableRow
             key={item.id}
-            className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4"
+            actionLabel="Удалить"
+            actionIcon="delete"
+            disabled={pendingDeleteId === item.id}
+            onTap={() => onSelect(item)}
+            onSwipeAction={() => onRequestDelete(item)}
+            className="border-b border-border last:border-b-0"
           >
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-foreground">
-                  {dateText}
-                </span>
-                <Badge variant={item.isFullDay ? 'secondary' : 'outline'}>
-                  {item.isFullDay ? 'Весь день' : timeText ?? 'Часть дня'}
-                </Badge>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-muted/40">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-foreground">{dateText}</span>
+                  <Badge variant={item.isFullDay ? 'secondary' : 'outline'}>
+                    {item.isFullDay ? 'Весь день' : timeText ?? 'Часть дня'}
+                  </Badge>
+                </div>
+                {item.reason && (
+                  <p className="truncate text-xs text-muted-foreground">{item.reason}</p>
+                )}
               </div>
-              {item.reason && (
-                <p className="text-sm text-muted-foreground">{item.reason}</p>
-              )}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
             </div>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={isDeleting}
-                    aria-label="Действия с отгулом"
-                  />
-                }
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => onDelete(item.id)}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Удалить
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          </SwipeableRow>
         );
       })}
     </div>

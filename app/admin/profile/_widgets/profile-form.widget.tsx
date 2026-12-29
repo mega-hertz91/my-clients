@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Form } from '@/shared/components/form';
+import { ThemeSelector } from '@/shared/components/theme-toggle';
 import type { ActionFormState } from '@/shared/types';
 import { updateProfileAction } from '../_actions';
 import { ProfileSummary } from '../_components';
@@ -38,15 +39,18 @@ export function ProfileFormWidget({ initialProfile }: ProfileFormWidgetProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <section className="flex flex-1 flex-col gap-5">
       <ProfileSummary profile={profile} />
-      <div className="rounded-lg border border-border bg-card p-4">
+      <ThemeSelector />
+      <div className="flex flex-1 flex-col rounded-xl border border-border bg-card p-4">
         <Form
           schema={profileFormSchema}
           defaultValues={profile}
           action={handleAction}
+          stickySubmit
+          hideSubmitUntilDirty
         />
       </div>
-    </div>
+    </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { CalendarDays, Clock } from 'lucide-react';
 import { cn, formatMinutesToTime } from '@/shared/lib/utils';
+import { getWeekdayColorClasses } from '@/shared/lib/weekday-colors';
 import { Skeleton } from '@/shared/ui';
 import type { BookingDateOption } from '../_types';
 
@@ -37,6 +38,7 @@ export function DateTimePicker({
         <div className="flex gap-2 overflow-x-auto pb-1">
           {dateOptions.map((opt) => {
             const isSelected = selectedDate === opt.dateIso;
+            const dayColor = getWeekdayColorClasses(opt.dayOfWeek);
             return (
               <button
                 key={opt.dateIso}
@@ -55,7 +57,14 @@ export function DateTimePicker({
                     'border-primary bg-primary text-primary-foreground'
                 )}
               >
-                <span className="text-[11px] uppercase">{opt.weekdayShort}</span>
+                <span
+                  className={cn(
+                    'text-[11px] font-semibold uppercase',
+                    !isSelected && !opt.isDisabled && dayColor.text
+                  )}
+                >
+                  {opt.weekdayShort}
+                </span>
                 <span className="text-base font-semibold tabular-nums">
                   {opt.dayNumber}
                 </span>
