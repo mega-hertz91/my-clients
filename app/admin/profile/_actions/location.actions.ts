@@ -1,108 +1,187 @@
 'use server';
 
+import { prettifyError, flattenError, ZodError } from 'zod';
 import { revalidatePath, updateTag } from 'next/cache';
+import { getCurrentUser } from '@/shared/lib/session';
+
+import type { ServerAction, ServerActionCreate, ServerActionDelete, ServerActionUpdate } from '@/shared/types';
+import {
+  locationSchema,
+  deleteLocationSchema,
+  type Location,
+  type CreateLocationInput,
+  type UpdateLocationInput,
+  type DeleteLocationInput,
+} from '@/shared/types/entity';
 import {
   createLocation,
   deleteLocation,
   getLocationsByUserId,
   updateLocation,
 } from '@/shared/db';
-import { getCurrentUser } from '@/shared/lib/session';
-import { getFieldErrors } from '@/shared/lib/utils';
-import {
-  createLocationSchema,
-  deleteLocationSchema,
-  updateLocationSchema,
-  type ActionResult,
-  type Location,
-} from '@/shared/types';
 
-export async function getLocationsAction(): Promise<ActionResult<Location[]>> {
-  const user = await getCurrentUser();
-  if (!user?.id) {
-    return { success: false, error: 'Необходимо авторизоваться' };
-  }
+export const getLocationsAction: ServerAction<Location[]> = async () => {
+  const timestamp = Date.now();
 
-  return getLocationsByUserId(user.id);
-}
+  try {
+    const user = await getCurrentUser();
+    if (!user?.id) throw new Error('Необходимо авторизоваться');
 
-export async function createLocationAction(
-  input: unknown
-): Promise<ActionResult<Location>> {
-  const user = await getCurrentUser();
-  if (!user?.id) {
-    return { success: false, error: 'Необходимо авторизоваться' };
-  }
+    const data = getLocationsByUserId(user.id);
 
-  const parsed = createLocationSchema.safeParse(input);
-  if (!parsed.success) {
     return {
+      timestamp,
+      success: true,
+      data,
+    }
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return {
+        timestamp,
+        success: false,
+        message: prettifyError(error) ?? 'Проверьте заполнение полей',
+        fieldErrors: flattenError(error).fieldErrors,
+      };
+    }
+    return {
+      timestamp,
       success: false,
-      error: parsed.error.issues[0]?.message ?? 'Проверьте данные локации',
-      fieldErrors: getFieldErrors(parsed.error),
+      message: error instanceof Error ? error.message : 'Произошла ошибка',
     };
   }
-
-  const result = await createLocation(user.id, parsed.data);
-  if (!result.success) return result;
-
-  revalidatePath('/admin/profile');
-  revalidatePath('/admin/profile/locations');
-  updateTag('public-booking-master');
-  updateTag('public-booking-slots');
-  return result;
 }
 
-export async function updateLocationAction(
-  input: unknown
-): Promise<ActionResult<Location>> {
-  const user = await getCurrentUser();
-  if (!user?.id) {
-    return { success: false, error: 'Необходимо авторизоваться' };
-  }
+export const createLocationAction: ServerActionCreate<CreateLocationInput> = async (
+  prevState,
+  formData,
+) => {
+  const timestamp = Date.now();
 
-  const parsed = updateLocationSchema.safeParse(input);
-  if (!parsed.success) {
+  try {
+    const user = await getCurrentUser();
+    if (!user?.id) throw new Error('Необходимо авторизоваться');
+    formData.set('userId', user.id);
+
+    const parsedLocation = locationSchema.parse(Object.fromEntries(formData.entries()));
+    const data = await createLocation(parsedLocation);
+
+    revalidatePath('/admin/profile');
+    revalidatePath('/admin/profile/locations');
+
+    updateTag('public-booking-master');
+    updateTag('public-booking-slots');
+
     return {
+      timestamp,
+      success: true,
+      message: 'Локация успешно создана',
+      data,
+    };
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return {
+        timestamp,
+        success: false,
+        message: prettifyError(error) ?? 'Проверьте заполнение полей',
+        fieldErrors: flattenError(error).fieldErrors,
+        values: Object.fromEntries(formData.entries()),
+      };
+    }
+
+    return {
+      timestamp,
       success: false,
-      error: parsed.error.issues[0]?.message ?? 'Проверьте данные локации',
-      fieldErrors: getFieldErrors(parsed.error),
+      message: error instanceof Error ? error.message : 'Произошла ошибка',
     };
   }
-
-  const result = await updateLocation(user.id, parsed.data);
-  if (!result.success) return result;
-
-  revalidatePath('/admin/profile');
-  revalidatePath('/admin/profile/locations');
-  updateTag('public-booking-master');
-  updateTag('public-booking-slots');
-  return result;
 }
 
-export async function deleteLocationAction(
-  input: unknown
-): Promise<ActionResult<{ id: string }>> {
-  const user = await getCurrentUser();
-  if (!user?.id) {
-    return { success: false, error: 'Необходимо авторизоваться' };
-  }
+export const updateLocationAction: ServerActionUpdate<UpdateLocationInput> = async (
+  prevState,
+  formData,
+  id,
+) => {
+  const timestamp = Date.now();
 
-  const parsed = deleteLocationSchema.safeParse(input);
-  if (!parsed.success) {
+  try {
+    const user = await getCurrentUser();
+    if (!user?.id) throw new Error('Необходимо авторизоваться');
+    formData.set('userId', user.id);
+    formData.set('id', id);
+
+    const parsed = locationSchema.parse(Object.fromEntries(formData.entries()));
+    const data = await updateLocation(parsed);
+
+    revalidatePath('/admin/profile');
+    revalidatePath('/admin/profile/locations');
+
+    updateTag('public-booking-master');
+    updateTag('public-booking-slots');
     return {
-      success: false,
-      error: 'Некорректный идентификатор локации',
-      fieldErrors: getFieldErrors(parsed.error),
+      timestamp,
+      success: true,
+      data,
+      message: 'Локация успешно обновлена',
     };
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return {
+        timestamp,
+        success: false,
+        message: prettifyError(error) ?? 'Проверьте заполнение полей',
+        fieldErrors: flattenError(error).fieldErrors,
+        values: Object.fromEntries(formData.entries()),
+      };
+    }
+
+    return {
+      timestamp,
+      success: false,
+      message: error instanceof Error ? error.message : 'Произошла ошибка',
+    }
   }
+}
 
-  const result = await deleteLocation(parsed.data.id, user.id);
-  if (!result.success) return result;
+export const deleteLocationAction: ServerActionDelete<DeleteLocationInput> = async (
+ prevState,
+ id
+) => {
+  const timestamp = Date.now();
 
-  revalidatePath('/admin/profile');
-  revalidatePath('/admin/profile/locations');
-  updateTag('public-booking-master');
-  updateTag('public-booking-slots');
-  return result;
+  try {
+    const user = await getCurrentUser();
+    if (!user?.id) throw new Error('Необходимо авторизоваться');
+
+    const parsed = deleteLocationSchema.parse({ id, userId: user.id });
+
+    const result = await deleteLocation(parsed);
+
+    revalidatePath('/admin/profile');
+    revalidatePath('/admin/profile/locations');
+
+    updateTag('public-booking-master');
+    updateTag('public-booking-slots');
+
+    return {
+      timestamp,
+      success: true,
+      message: 'Локация успешно удалена',
+      data: result,
+    };
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return {
+        timestamp,
+        success: false,
+        message: prettifyError(error) ?? 'Проверьте заполнение полей',
+        fieldErrors: flattenError(error).fieldErrors,
+      };
+    }
+
+    return {
+      timestamp,
+      success: false,
+      message: error instanceof Error ? error.message : 'Произошла ошибка',
+    }
+  }
 }

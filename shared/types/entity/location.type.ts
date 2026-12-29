@@ -17,17 +17,6 @@ export const LOCATION_TIMEZONES = [
 export const locationSchema = z.object({
   id: UUIDSchema,
   userId: UUIDSchema,
-  title: z.string().min(2).max(100),
-  address: z.string().min(5).max(255),
-  description: z.string().max(1000).nullable(),
-  timezone: z.string().min(3).max(64),
-  isActive: z.boolean(),
-  createdAt: z.date(),
-});
-
-export type Location = z.infer<typeof locationSchema>;
-
-export const createLocationSchema = z.object({
   title: z
     .string()
     .trim()
@@ -53,18 +42,30 @@ export const createLocationSchema = z.object({
     .max(64, 'Некорректный часовой пояс')
     .default('Europe/Samara'),
   isActive: z.boolean().default(true),
+  createdAt: z.date(),
+});
+
+export const locationListSchema = locationSchema.array();
+
+export type Location = z.infer<typeof locationSchema>;
+export type LocationList = z.infer<typeof locationListSchema>;
+
+export const createLocationSchema = locationSchema.omit({
+  id: true, // auto-generated
+  userId: true, // server action will set userId
 });
 
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
 
-export const updateLocationSchema = createLocationSchema.extend({
-  id: UUIDSchema,
+export const updateLocationSchema = locationSchema.omit({
+  userId: true // params for server action
 });
 
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;
 
-export const deleteLocationSchema = z.object({
-  id: UUIDSchema,
+export const deleteLocationSchema = locationSchema.pick({
+  id: true,
+  userId: true, // params for server action
 });
 
 export type DeleteLocationInput = z.infer<typeof deleteLocationSchema>;

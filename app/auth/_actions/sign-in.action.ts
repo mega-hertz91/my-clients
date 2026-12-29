@@ -1,10 +1,10 @@
 "use server";
 
-import type { ServerAction } from "@/shared/types";
+import type { ServerActionCreate } from "@/shared/types";
 import { flattenError } from "zod";
 import { type SignInInput, signInSchema as validationSchema } from "@/shared/types/entity";
 
-export const signInAction: ServerAction<SignInInput> = async (
+export const signInAction: ServerActionCreate<SignInInput> = async (
   _prevState,
   formData
 ) => {
