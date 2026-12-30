@@ -1,30 +1,19 @@
 import type { Metadata } from 'next';
+import type { User } from 'next-auth';
 import { Suspense } from 'react';
 import { Alert, AlertDescription, AlertTitle, Skeleton } from '@/shared/ui';
-import { getLocationsAction } from '../_actions';
+import { getCurrentUser } from '@/shared/lib';
+import { redirect } from 'next/navigation';
+
 import { ProfileLocationsWidget } from '../_widgets';
+import { getLocationsAction } from '../_actions/location.actions';
 
 export const metadata: Metadata = {
   title: 'Локации',
   description: 'Адреса приёма и часовые пояса мастера',
 };
 
-async function LocationsContent() {
-  const result = await getLocationsAction();
-
-  if (!result.success) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Ошибка загрузки локаций</AlertTitle>
-        <AlertDescription>{result.error}</AlertDescription>
-      </Alert>
-    );
-  }
-
-  return <ProfileLocationsWidget initialLocations={result.data} />;
-}
-
-export default function ProfileLocationsPage() {
+export default async function ProfileLocationsPage() {
   return (
     <Suspense
       fallback={
@@ -37,4 +26,27 @@ export default function ProfileLocationsPage() {
       <LocationsContent />
     </Suspense>
   );
+}
+
+async function LocationsContent() {
+  const result = await getLocationsAction();
+
+  switch (result.success) {
+    case true:
+      if (!result?.data) return (
+        <Alert variant="destructive">
+          <AlertTitle>Ошибка загрузки локаций</AlertTitle>
+          <AlertDescription>Локации не найдены</AlertDescription>
+        </Alert>
+      );
+
+      return <ProfileLocationsWidget initialLocations={result.data} user={user} />;
+    case false:
+      return (
+        <Alert variant="destructive">
+          <AlertTitle>Ошибка загрузки локаций</AlertTitle>
+          <AlertDescription>Произошла неизвестная ошибка</AlertDescription>
+        </Alert>
+      );
+  }
 }

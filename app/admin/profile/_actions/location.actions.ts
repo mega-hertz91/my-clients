@@ -2,13 +2,14 @@
 
 import { prettifyError, flattenError, ZodError } from 'zod';
 import { revalidatePath, updateTag } from 'next/cache';
-import { getCurrentUser } from '@/shared/lib/session';
+import { requireUser } from '@/shared/lib/session';
 
-import type { ServerAction, ServerActionCreate, ServerActionDelete, ServerActionUpdate } from '@/shared/types';
+import type { ServerActionQuery, ServerActionForm } from '@/shared/types';
 import {
   locationSchema,
+  locationListSchema,
   deleteLocationSchema,
-  type Location,
+  type LocationList,
   type CreateLocationInput,
   type UpdateLocationInput,
   type DeleteLocationInput,
@@ -20,50 +21,44 @@ import {
   updateLocation,
 } from '@/shared/db';
 
-export const getLocationsAction: ServerAction<Location[]> = async () => {
-  const timestamp = Date.now();
+export const getLocationsAction: ServerActionQuery<LocationList> = async () => {
+  const user = await requireUser();
 
   try {
-    const user = await getCurrentUser();
-    if (!user?.id) throw new Error('Необходимо авторизоваться');
-
-    const data = getLocationsByUserId(user.id);
+    const rows = await getLocationsByUserId(user.id);
+    const data = locationListSchema.parse(rows);
 
     return {
-      timestamp,
       success: true,
       data,
     }
   } catch (error) {
     if (error instanceof ZodError) {
       return {
-        timestamp,
         success: false,
         message: prettifyError(error) ?? 'Проверьте заполнение полей',
-        fieldErrors: flattenError(error).fieldErrors,
       };
     }
     return {
-      timestamp,
       success: false,
       message: error instanceof Error ? error.message : 'Произошла ошибка',
     };
   }
 }
 
-export const createLocationAction: ServerActionCreate<CreateLocationInput> = async (
+export const createLocationAction: ServerActionForm<CreateLocationInput> = async (
   prevState,
   formData,
 ) => {
   const timestamp = Date.now();
 
   try {
-    const user = await getCurrentUser();
-    if (!user?.id) throw new Error('Необходимо авторизоваться');
+    const user = await requireUser();
     formData.set('userId', user.id);
 
     const parsedLocation = locationSchema.parse(Object.fromEntries(formData.entries()));
-    const data = await createLocation(parsedLocation);
+    const rows = await createLocation(parsedLocation);
+    const data = locationSchema.parse(rows[0]);
 
     revalidatePath('/admin/profile');
     revalidatePath('/admin/profile/locations');

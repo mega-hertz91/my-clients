@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { UUID } from './common.type';
 
 // Поддерживаемые типы инпутов (можно расширять)
 export type FieldType =
@@ -39,26 +38,3 @@ export type FormSchema<T extends z.ZodObject> = {
   submitLabel: string;
   validationSchema: T; // Схема валидации всей формы (Zod)
 }
-
-/**
- * Тип для экшенов с фолрмами
- */
-export type ActionFormState<T extends Record<string, unknown> | Record<string, unknown>[]> = {
-  success: 'idle',
-} | {
-  timestamp: number;
-  success: true;
-  message?: string;
-  data?: T extends Record<string, unknown>[] ? T[number][] : {[K in keyof T]: T[K]};
-} | {
-  timestamp: number;
-  success: false;
-  message?: string;
-  fieldErrors?: {[ K in keyof T]?: string[]};
-  values?: {[ K in keyof T ]?: T[K]};
-}
-
-export type ServerActionList<T extends Record<string, unknown>[]> = () => Promise<ActionFormState<T[number]>>;
-export type ServerActionCreate<T extends Record<string, unknown>> = (prevState: ActionFormState<T>, formData: FormData) => Promise<ActionFormState<T>>;
-export type ServerActionUpdate<T extends Record<string, unknown>> = (prevState: ActionFormState<T>, formData: FormData, id: UUID) => Promise<ActionFormState<T>>;
-export type ServerActionDelete<T extends Record<string, unknown>> = (prevState: ActionFormState<T>, id: UUID) => Promise<ActionFormState<T>>;

@@ -1,11 +1,11 @@
 "use server";
 
-import type { ServerActionCreate, ResetPasswordInput } from "@/shared/types";
+import type { ServerActionForm, ResetPasswordInput } from "@/shared/types";
 import { flattenError } from "zod";
 import { sleep } from "@/shared/lib/utils";
 import { resetPasswordSchema } from "@/shared/types/entity";
 
-export const recovery: ServerActionCreate<ResetPasswordInput> = async (
+export const recovery: ServerActionForm<ResetPasswordInput> = async (
   _prevState,
   formData
 ) => {

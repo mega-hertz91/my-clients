@@ -12,7 +12,7 @@ export async function getLocationsByUserId(
   options: { activeOnly?: boolean } = {},
   db: DbClient = sql
 ) {
-  const rows = options.activeOnly
+  return options.activeOnly
     ? await db<Record<string, unknown>[]>`
         SELECT id, user_id, title, address, description, timezone, is_active, created_at
         FROM locations
@@ -26,8 +26,6 @@ export async function getLocationsByUserId(
         WHERE user_id = ${userId}
         ORDER BY created_at ASC
       `;
-
-  return locationSchema.array().parse(rows);
 }
 
 export async function getActiveLocationById(
@@ -35,7 +33,7 @@ export async function getActiveLocationById(
   userId: string,
   db: DbClient = sql
 ) {
-  const rows = await db<Record<string, unknown>[]>`
+  return await db<Record<string, unknown>[]>`
     SELECT id, user_id, title, address, description, timezone, is_active, created_at
     FROM locations
     WHERE id = ${id}
@@ -43,18 +41,14 @@ export async function getActiveLocationById(
       AND is_active = TRUE
     LIMIT 1
   `;
-
-  return locationSchema.safeParse(rows[0])
 }
 
 export async function createLocation(data: Location,  db: DbClient = sql) {
-  const rows = await db<Record<string, unknown>[]>`
+  return await db<Record<string, unknown>[]>`
     INSERT INTO locations (user_id, title, address, description, timezone, is_active)
     VALUES (${data.userId}, ${data.title}, ${data.address}, ${data.description}, ${data.timezone}, ${data.isActive})
     RETURNING id, user_id, title, address, description, timezone, is_active, created_at
   `;
-
-  return locationSchema.parse(rows[0]);
 }
 
 export async function updateLocation(
